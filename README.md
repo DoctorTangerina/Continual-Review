@@ -1,53 +1,53 @@
-# Experience Factory + SWE-bench: experimento local
+# Experience Factory + SWE-bench: local experiment
 
-Esta pasta implementa uma prova de conceito de aprendizagem por memória externa
-para um modelo de código com pesos congelados. Usa uma instalação **separada** de
-[DoctorTangerina/SWE-bench](https://github.com/DoctorTangerina/SWE-bench), com o
-repositório de tarefas [SWE-bench/swe-bench-tasks](https://github.com/SWE-bench/swe-bench-tasks).
-Não altera esse checkout, não regenera automaticamente o benchmark e não instala
-ferramentas comerciais ao importar o pacote.
+This folder implements a proof of concept of learning through external memory for
+a code model with frozen weights. It uses a **separate** installation of
+[DoctorTangerina/SWE-bench](https://github.com/DoctorTangerina/SWE-bench), with the
+task repository [SWE-bench/swe-bench-tasks](https://github.com/SWE-bench/swe-bench-tasks).
+It does not modify that checkout, does not regenerate the benchmark automatically, and
+does not install commercial tools when the package is imported.
 
-## O que está implementado
+## What is implemented
 
-- Resolução de issues do SWE-bench por dois caminhos, escolhidos na chave `solver`:
-  - `agent` (padrão): o modelo trabalha em um loop dentro do container Docker da tarefa.
-    A cada resposta envia um comando de shell e recebe a saída. Recebe só o texto da
-    issue; as alterações que deixar no repositório são o patch.
-  - `oneshot`: **uma chamada por tarefa**, via LiteLLM, com a issue e os arquivos que a
-    correção de referência altera (configuração "oracle").
-- Pacotes episódicos/semânticos com campos Goal/Question/Metric, escopo e exceções.
-- Recuperação lexical determinística com teto de **caracteres**, top-k e IDs auditáveis.
-- Quatro condições: `none`, `static`, `automatic`, `curated`.
-- Memória inicial de aquecimento comum a todas as condições com memória.
-- Consolidação entre blocos, snapshots e avaliação reservada sem atualização.
-- Curadoria humana editável com aprovação, correção/rejeição, motivo e tempo medido.
-- Integração com o harness do SWE-bench por processo no ambiente Python externo.
-- Denominadores independentes das edições; resposta válida sem patch conta como tarefa não resolvida.
-- Retomada que reutiliza etapas concluídas, limite de chamadas e bloqueio de execução concorrente.
-- Vários casos de uma etapa em andamento ao mesmo tempo, por opção (`run --workers`); com modelo
-  local, em um servidor Ollama iniciado com `OLLAMA_NUM_PARALLEL`.
-- Relatórios descritivos por checkpoint/família e formulário de anotação direta das edições.
-- Demonstração sintética e testes offline; nenhum deles comprova eficácia científica.
+- Resolution of SWE-bench issues in one of two ways, selected by the `solver` key:
+  - `agent` (default): the model works in a loop inside the task's Docker container.
+    Each response sends a shell command and receives its output. It receives only the
+    issue text; the changes it leaves in the repository are the patch.
+  - `oneshot`: **one call per task**, through LiteLLM, with the issue and the files that
+    the reference fix changes (the "oracle" setting).
+- Episodic/semantic packages with Goal/Question/Metric fields, scope, and exceptions.
+- Deterministic lexical retrieval with a **character** cap, top-k, and auditable IDs.
+- Four conditions: `none`, `static`, `automatic`, `curated`.
+- An initial warm-up memory shared by all memory conditions.
+- Consolidation between blocks, snapshots, and held-out evaluation without updates.
+- Editable human curation with approval, correction/rejection, reason, and measured time.
+- Integration with the SWE-bench harness through a process in the external Python environment.
+- Denominators independent of the edits; a valid response without a patch counts as an unresolved task.
+- Resumption that reuses completed steps, a call cap, and a lock against concurrent runs.
+- Several cases of a step in progress at the same time, optionally (`run --workers`); with a
+  local model, on an Ollama server started with `OLLAMA_NUM_PARALLEL`.
+- Descriptive reports per checkpoint/family and a form for directly annotating the edits.
+- A synthetic demo and offline tests; none of them proves scientific effectiveness.
 
-No `oneshot`, o acesso somente à issue e aos arquivos "oracle" é uma escolha de escopo
-explícita. Ele não replica a navegação de repositório dos agentes avaliados no SWE-bench.
+In `oneshot`, access to only the issue and the "oracle" files is an explicit scope
+choice. It does not replicate the repository navigation of the agents evaluated on SWE-bench.
 
-No `agent`, o loop é o do [mini-SWE-agent](https://github.com/SWE-agent/mini-swe-agent)
-2.4.6, com os prompts de sua configuração de texto para o SWE-bench
-(`swebench_backticks.yaml`). A chamada do modelo, o container e a coleta do patch são
-deste projeto (ver [seção 7](#7-particularidades-do-swe-bench)). As taxas continuam não
-sendo reproduções do ranking "Bash Only" do swebench.com: o modelo, o limite de passos,
-o dataset e o modo de envio do comando (bloco de texto, não chamada de ferramenta) são
-outros.
+In `agent`, the loop is the one from [mini-SWE-agent](https://github.com/SWE-agent/mini-swe-agent)
+2.4.6, with the prompts from its text configuration for SWE-bench
+(`swebench_backticks.yaml`). The model call, the container, and the patch collection
+belong to this project (see [section 7](#7-swe-bench-specifics)). The rates are still not
+reproductions of the swebench.com "Bash Only" leaderboard: the model, the step limit,
+the dataset, and the way the command is sent (a text block, not a tool call) are
+different.
 
-Em qualquer dos dois, as comparações internas entre condições mantêm o mesmo acesso ao código.
+In both, the internal comparisons between conditions keep the same access to the code.
 
-## 1. Testar o funcionamento sem API, credenciais ou Docker
+## 1. Test that it works without an API, credentials, or Docker
 
-Python 3.12 ou superior. Instalar o pacote com `python -m pip install -e .`: a única
-dependência obrigatória é `mini-swe-agent==2.4.6`, usada pelo solver `agent` e pelos
-testes dele. A demonstração usa `"solver": "oneshot"` e, como os testes, não chama
-modelo, Docker nem rede. Abra o terminal nesta pasta:
+Python 3.12 or later. Install the package with `python -m pip install -e .`: the only
+required dependency is `mini-swe-agent==2.4.6`, used by the `agent` solver and its
+tests. The demo uses `"solver": "oneshot"` and, like the tests, calls no
+model, Docker, or network. Open a terminal in this folder:
 
 ```powershell
 python -m unittest discover -s tests -v
@@ -55,39 +55,39 @@ python examples/run_demo.py runs/demo
 python experiment.py status --run-dir runs/demo
 ```
 
-Os testes do adaptador SWE-bench (`tests/test_swebench.py`) simulam o harness e não
-precisam de Docker nem do checkout externo. Para rodar só eles:
+The SWE-bench adapter tests (`tests/test_swebench.py`) simulate the harness and do not
+need Docker or the external checkout. To run only those:
 
 ```powershell
 python -m unittest tests.test_swebench -v
 ```
 
-`run_demo.py` usa sete tarefas sintéticas no formato do SWE-bench
-(`examples/demo_tasks.jsonl`), com os arquivos "oracle" já em cache em
-`examples/demo_cache/`. Um resolvedor determinístico propõe uma edição somente quando
-uma experiência recuperada cita o marcador da tarefa, e um veredito sintético substitui
-o harness: não há LLM, rede nem Docker. Ele preenche decisões com a identificação
-`SYNTHETIC_DEMO_SCRIPT_NOT_HUMAN`, exclusivamente nessa demonstração. Esses registros
-não são curadoria humana nem resultados de modelos; o helper recusa dados reais.
-O relatório gerado exibe essa distinção. Reexecutar a demonstração concluída não
-deve repetir chamadas. Se mudar o código depois de `prepare`, use outro nome de run.
+`run_demo.py` uses seven synthetic tasks in the SWE-bench format
+(`examples/demo_tasks.jsonl`), with the "oracle" files already cached in
+`examples/demo_cache/`. A deterministic solver proposes an edit only when
+a retrieved experience mentions the task's marker, and a synthetic verdict replaces
+the harness: there is no LLM, network, or Docker. It fills in decisions with the identifier
+`SYNTHETIC_DEMO_SCRIPT_NOT_HUMAN`, only in this demo. These records
+are neither human curation nor model results; the helper refuses real data.
+The generated report shows this distinction. Rerunning the completed demo should not
+repeat calls. If you change the code after `prepare`, use a different run name.
 
-## 2. Preparar a máquina real
+## 2. Prepare the real machine
 
-Uma disposição possível é:
+One possible layout is:
 
 ```text
 Code/
   Final-Project/Experiments/continual_review/
   SWE-bench/
-    .venv/                          # criado dentro do WSL/Linux
+    .venv/                          # created inside WSL/Linux
     swe-bench-tasks/tasks/<instance_id>/
 ```
 
-A configuração usa `SWE-bench/SWE-bench_Lite`, split `test` (300 tarefas de 12
-repositórios); a escolha e suas consequências estão em [docs/PROTOCOL.md](docs/PROTOCOL.md).
-O harness **precisa rodar em Linux** (no Windows, dentro do WSL; ver
-[Quebras de linha](#7-particularidades-do-swe-bench)). No WSL, na pasta que contém o projeto:
+The configuration uses `SWE-bench/SWE-bench_Lite`, split `test` (300 tasks from 12
+repositories); the choice and its consequences are in [docs/PROTOCOL.md](docs/PROTOCOL.md).
+The harness **must run on Linux** (on Windows, inside WSL; see
+[Line endings](#7-swe-bench-specifics)). In WSL, in the folder that contains the project:
 
 ```bash
 git clone https://github.com/DoctorTangerina/SWE-bench.git
@@ -99,31 +99,31 @@ git clone https://github.com/SWE-bench/swe-bench-tasks.git swe-bench-tasks
 git -C swe-bench-tasks checkout 3d07b464b7b311a0cbfb5ed5b2d8a3b96f84a33d
 ```
 
-O código desta pasta **não instala o SWE-bench nem edita as tarefas**. `catalog` baixa do
-GitHub os arquivos-fonte das tarefas, e o harness baixa a imagem Docker de cada tarefa
-na primeira avaliação.
+The code in this folder **does not install SWE-bench or edit the tasks**. `catalog` downloads
+the tasks' source files from GitHub, and the harness downloads each task's Docker image
+on its first evaluation.
 
-Os commits inicialmente compatibilizados são:
+The commits initially made compatible are:
 
 ```text
 SWE-bench (harness):  02e7a74ffd0b707aab73d203fe87bdc7c76afc8e
 swe-bench-tasks:      3d07b464b7b311a0cbfb5ed5b2d8a3b96f84a33d
 ```
 
-O script verifica esses commits e alterações em arquivos rastreados do SWE-bench. Se for
-necessário usar outra revisão, primeiro revisar a compatibilidade e os dados,
-fixar a nova revisão em `expected_swebench_commit`/`expected_swebench_tasks_commit` e
-preparar um novo run.
+The script checks these commits and changes to SWE-bench's tracked files. If another
+revision is needed, first review compatibility and the data,
+pin the new revision in `expected_swebench_commit`/`expected_swebench_tasks_commit`, and
+prepare a new run.
 
-Docker precisa estar funcionando e acessível pelo Python do SWE-bench (no Windows,
-Docker Desktop com integração WSL). Com `solver: "agent"`, o comando `docker` também
-precisa funcionar no ambiente onde este projeto roda: é ele que cria o container de
-cada tentativa (em Linux, o usuário precisa estar no grupo `docker`). O harness não chama LLM nem usa credenciais. O
-modelo usa LiteLLM e a credencial de seu provedor por variável de ambiente. **Não colocar
-segredos no JSON de configuração, nos pacotes ou no Git.** O código não lê ou copia
-o conteúdo das credenciais para os resultados.
+Docker must be running and reachable from SWE-bench's Python (on Windows,
+Docker Desktop with WSL integration). With `solver: "agent"`, the `docker` command must also
+work in the environment where this project runs: it is what creates the container for
+each attempt (on Linux, the user must be in the `docker` group). The harness calls no LLM and uses no credentials. The
+model uses LiteLLM and its provider's credential from an environment variable. **Do not put
+secrets in the configuration JSON, in the packages, or in Git.** The code does not read or copy
+the contents of the credentials into the results.
 
-Instalar as dependências de inferência nesta pasta, de preferência em ambiente separado:
+Install the inference dependencies in this folder, preferably in a separate environment:
 
 ```powershell
 python -m venv .venv
@@ -132,193 +132,193 @@ python -m pip install -e .
 Copy-Item configs/swebench.example.json configs/swebench.local.json
 ```
 
-Em Linux, ativar `.venv/bin/activate`. Os comandos Python seguintes são os mesmos.
-O checkout SWE-bench mantém seu próprio ambiente, indicado em `swebench_python`.
+On Linux, activate `.venv/bin/activate`. The following Python commands are the same.
+The SWE-bench checkout keeps its own environment, set in `swebench_python`.
 
-Editar `configs/swebench.local.json`:
+Edit `configs/swebench.local.json`:
 
-- `benchmark`: opcional; o único valor aceito é `"swebench"` (o padrão).
-- `solver`: `"agent"` (padrão) ou `"oneshot"`. Todos os arquivos de `configs/` declaram o
-  seu. O `agent` é recusado com o backend `demo`, com `review_runner: "claude_cli"` e sem
-  `review_num_ctx`; uma configuração nesses casos precisa declarar `"solver": "oneshot"`.
-- `agent_step_limit`: máximo de respostas do modelo por tentativa. Padrão `30`.
-- `agent_command_timeout_seconds`: limite de um comando dentro do container. Padrão `120`.
-- `agent_observation_max_chars`: máximo de caracteres da saída de um comando mostrados ao
-  modelo. Padrão `4000`; acima disso ficam a primeira e a última metade e a contagem do
-  que foi removido.
-- `agent_oracle_paths`: `false` por padrão. Com `true`, o agente recebe também os
-  **caminhos** (não o conteúdo) dos arquivos que a correção de referência altera.
-- `review_num_ctx`: janela de contexto. Obrigatória para modelos locais do Ollama (enviada
-  como `num_ctx`) e para o `agent` com qualquer provedor: o loop encerra a tentativa antes
-  de um prompt que não caberia nela.
-- `swebench_root`: checkout do SWE-bench. Alternativamente definir `SWEBENCH_ROOT`.
-- `swebench_tasks`: repositório de tarefas; padrão `swe-bench-tasks` dentro do checkout.
-- `swebench_python`: comando que inicia o Python onde o SWE-bench está instalado. No
-  Windows precisa ser o Python **dentro do WSL**, por exemplo
+- `benchmark`: optional; the only accepted value is `"swebench"` (the default).
+- `solver`: `"agent"` (default) or `"oneshot"`. Every file in `configs/` declares
+  its own. `agent` is refused with the `demo` backend, with `review_runner: "claude_cli"`, and without
+  `review_num_ctx`; a configuration in those cases must declare `"solver": "oneshot"`.
+- `agent_step_limit`: maximum model responses per attempt. Default `30`.
+- `agent_command_timeout_seconds`: time limit for one command inside the container. Default `120`.
+- `agent_observation_max_chars`: maximum characters of a command's output shown to the
+  model. Default `4000`; beyond that, the first and last halves are kept along with a count of
+  what was removed.
+- `agent_oracle_paths`: `false` by default. With `true`, the agent also receives the
+  **paths** (not the contents) of the files that the reference fix changes.
+- `review_num_ctx`: context window. Required for local Ollama models (sent
+  as `num_ctx`) and for `agent` with any provider: the loop ends the attempt before
+  a prompt that would not fit in it.
+- `swebench_root`: SWE-bench checkout. Alternatively, set `SWEBENCH_ROOT`.
+- `swebench_tasks`: task repository; defaults to `swe-bench-tasks` inside the checkout.
+- `swebench_python`: command that starts the Python where SWE-bench is installed. On
+  Windows it must be the Python **inside WSL**, for example
   `["wsl.exe", "-d", "Ubuntu", "-e", "/mnt/c/.../SWE-bench/.venv/bin/python"]`.
-- `swebench_dataset` e `swebench_split`: quais tarefas entram no catálogo.
-- `swebench_eval_timeout_seconds`: limite dos testes por tarefa no harness.
-- `expected_swebench_commit` e `expected_swebench_tasks_commit`: opcionais; fixam as revisões.
-- `swebench_cache`: opcional; padrão `../cache/swebench`.
-- `repair_enabled`: `false` desliga o harness (alvos ficam sem avaliação).
-- `review_model`: ID explícito aceito pelo LiteLLM; preferir uma versão fixa.
-- `review_reasoning`: `false` por padrão. Envia `enable_thinking` explicitamente ao modelo/extrator
-  (alguns modelos, como Nemotron 3 no NVIDIA NIM, raciocinam por padrão). Provedores sem
-  esse controle conhecido são recusados. Cada `*.usage.json` registra `reasoning_chars`.
-- `review_temperature` e `review_seed`: amostragem das chamadas do modelo/extrator.
-  Padrão `0` e `0`. Isso fixa a amostragem; com o Ollama a mesma entrada só repete a
-  saída junto com `review_unload_model` (abaixo). `null` usa o padrão do provedor, e as
-  respostas variam a cada chamada. Um provedor que não aceita o parâmetro
-  é recusado; com `claude_cli` ambos precisam ser `null`. Cada `*.usage.json` registra
-  os valores enviados e o `finish_reason`.
-- `review_unload_model`: `true` por padrão; só vale para modelos locais do Ollama.
-  Descarrega o modelo antes de cada chamada, de modo que cada prompt é calculado a partir
-  de um modelo recém-carregado. Sem isso o Ollama reaproveita o estado do prompt anterior
-  e a resposta ao mesmo prompt muda conforme as chamadas que vieram antes, mesmo com
-  temperatura 0 (medido em [docs/PROTOCOL.md](docs/PROTOCOL.md)); o Ollama não tem opção
-  para desligar esse reuso. Custa uma carga do modelo por chamada. Cada `*.usage.json`
-  registra `model_unloaded_before_call`. No `agent` o modelo é descarregado **uma vez por
-  tentativa**, antes do primeiro passo; os passos seguintes reaproveitam o prefixo da
-  conversa (`model_unloaded_before_attempt` em `review.raw.usage.json`). Com `run --workers` maior
-  que 1, o descarregamento é um por grupo de chamadas simultâneas (ver
-  [seção 4](#4-executar-e-fazer-a-curadoria)).
-- `review_runner`: `litellm` (padrão, API do provedor) ou `claude_cli`. Com `claude_cli`, o
-  modelo/extrator roda via `claude -p` no host com o login da assinatura Claude
-  (sem chave de API; `ANTHROPIC_API_KEY` é removida do ambiente da chamada). Sem
-  ferramentas, MCP, configurações de usuário/projeto nem CLAUDE.md; o system prompt é o do
-  experimento. O CLI não desliga o raciocínio nem aplica `max_output_tokens`, então exige
-  `review_reasoning: true`; cada `*.usage.json` registra `thinking_tokens` e a versão do CLI.
-  Também não controla a amostragem: `review_temperature` e `review_seed` precisam ser `null`.
-  `review_model` sem prefixo, por exemplo `claude-haiku-5-5`.
-- `claude_bin`: opcional; caminho do executável `claude`. Padrão: `PATH`, depois a cópia da
-  extensão do VS Code (muda de versão quando a extensão atualiza; a versão fica no manifesto).
-- `api_base`: opcional, para um endpoint compatível configurado no LiteLLM.
-- `max_calls`: teto compartilhado do run inteiro, incluindo aquecimento e condições.
-- `max_output_tokens`: teto das chamadas do modelo/extrator.
-- `memory_max_chars` e `memory_top_k`: teto de caracteres e quantidade de pacotes recuperados.
-- `source_split_policy`: `project` por padrão; `pr` permite estudar o mesmo projeto,
-  mas não a mesma tarefa, em papéis diferentes. A escolha muda a alegação de transferência.
+- `swebench_dataset` and `swebench_split`: which tasks go into the catalog.
+- `swebench_eval_timeout_seconds`: per-task test time limit in the harness.
+- `expected_swebench_commit` and `expected_swebench_tasks_commit`: optional; pin the revisions.
+- `swebench_cache`: optional; defaults to `../cache/swebench`.
+- `repair_enabled`: `false` turns off the harness (targets stay unevaluated).
+- `review_model`: explicit ID accepted by LiteLLM; prefer a pinned version.
+- `review_reasoning`: `false` by default. Sends `enable_thinking` explicitly to the model/extractor
+  (some models, such as Nemotron 3 on NVIDIA NIM, reason by default). Providers without
+  a known control for this are refused. Each `*.usage.json` records `reasoning_chars`.
+- `review_temperature` and `review_seed`: sampling for model/extractor calls.
+  Default `0` and `0`. This pins sampling; with Ollama the same input only repeats the
+  output together with `review_unload_model` (below). `null` uses the provider's default, and
+  responses vary on each call. A provider that does not accept the parameter
+  is refused; with `claude_cli` both must be `null`. Each `*.usage.json` records
+  the values sent and the `finish_reason`.
+- `review_unload_model`: `true` by default; applies only to local Ollama models.
+  Unloads the model before each call, so that each prompt is computed from
+  a freshly loaded model. Without this, Ollama reuses the state from the previous prompt
+  and the response to the same prompt changes depending on the calls that came before, even at
+  temperature 0 (measured in [docs/PROTOCOL.md](docs/PROTOCOL.md)); Ollama has no option
+  to turn off this reuse. It costs one model load per call. Each `*.usage.json`
+  records `model_unloaded_before_call`. In `agent` the model is unloaded **once per
+  attempt**, before the first step; the following steps reuse the conversation prefix
+  (`model_unloaded_before_attempt` in `review.raw.usage.json`). With `run --workers` greater
+  than 1, unloading happens once per group of simultaneous calls (see
+  [section 4](#4-run-and-curate)).
+- `review_runner`: `litellm` (default, provider API) or `claude_cli`. With `claude_cli`, the
+  model/extractor runs via `claude -p` on the host with the Claude subscription login
+  (no API key; `ANTHROPIC_API_KEY` is removed from the call's environment). No
+  tools, MCP, user/project settings, or CLAUDE.md; the system prompt is the
+  experiment's. The CLI does not turn off reasoning or apply `max_output_tokens`, so it requires
+  `review_reasoning: true`; each `*.usage.json` records `thinking_tokens` and the CLI version.
+  It also does not control sampling: `review_temperature` and `review_seed` must be `null`.
+  `review_model` without a prefix, for example `claude-haiku-5-5`.
+- `claude_bin`: optional; path to the `claude` executable. Default: `PATH`, then the copy from
+  the VS Code extension (its version changes when the extension updates; the version is recorded in the manifest).
+- `api_base`: optional, for a compatible endpoint configured in LiteLLM.
+- `max_calls`: cap shared by the whole run, including warm-up and conditions.
+- `max_output_tokens`: cap for model/extractor calls.
+- `memory_max_chars` and `memory_top_k`: character cap and number of retrieved packages.
+- `source_split_policy`: `project` by default; `pr` allows studying the same project,
+  but not the same task, in different roles. The choice changes the transfer claim.
 
-Os caminhos relativos da configuração são relativos ao arquivo JSON. `swebench_python`
-usa caminhos do sistema onde esse Python roda (no WSL, `/mnt/c/...`). A variável
-`SWEBENCH_ROOT`, quando usada, deve preferencialmente ser absoluta. Caminhos de outra
-máquina não precisam ser os mesmos desta cópia do projeto; preparar o run na máquina de execução.
+Relative paths in the configuration are relative to the JSON file. `swebench_python`
+uses paths of the system where that Python runs (in WSL, `/mnt/c/...`). The
+`SWEBENCH_ROOT` variable, when used, should preferably be absolute. Paths on another
+machine do not need to match this copy of the project; prepare the run on the machine that executes it.
 
-A credencial do modelo pode ficar em `.env` nesta pasta (ignorado pelo Git), no formato
-`NOME=valor`; o programa a exporta ao iniciar, sem sobrescrever variáveis já definidas.
-Para o NVIDIA NIM: `NVIDIA_NIM_API_KEY=...` e `review_model` com o prefixo `nvidia_nim/`,
-por exemplo `nvidia_nim/nvidia/nemotron-3.5-lightning-30b-a3b`.
+The model credential can be kept in `.env` in this folder (ignored by Git), in the format
+`NAME=value`; the program exports it on startup without overwriting variables that are already set.
+For NVIDIA NIM: `NVIDIA_NIM_API_KEY=...` and `review_model` with the `nvidia_nim/` prefix,
+for example `nvidia_nim/nvidia/nemotron-3.5-lightning-30b-a3b`.
 
 ```powershell
 python experiment.py --config configs/swebench.local.json doctor
 ```
 
-`doctor` verifica caminhos, Git, Docker, configuração do modelo, o `solver` com os limites
-do agente e a versão instalada do mini-SWE-agent, existência das
-credenciais e, em `swebench_harness`, se o Python do SWE-bench importa `swebench`/`docker`
-e usa quebras de linha LF, sem chamada de LLM. `dataset_exported` fica `false` até o
-primeiro `catalog`. `review_credentials` mostra `temperature` e `seed`, e `sampling_pinned`
-fica `false` quando algum dos dois é `null`. Ele não autentica os serviços nem comprova que cada imagem e teste
-roda; isso precisa ser observado no piloto.
+`doctor` checks paths, Git, Docker, the model configuration, the `solver` with the agent's
+limits and the installed mini-SWE-agent version, the presence of the
+credentials and, in `swebench_harness`, whether SWE-bench's Python imports `swebench`/`docker`
+and uses LF line endings, without any LLM call. `dataset_exported` stays `false` until the
+first `catalog`. `review_credentials` shows `temperature` and `seed`, and `sampling_pinned`
+is `false` when either of them is `null`. It does not authenticate the services or prove that every image and test
+runs; that has to be observed in the pilot.
 
-## 3. Escolher os casos e preparar o run
+## 3. Choose the cases and prepare the run
 
 ```powershell
 python experiment.py --config configs/swebench.local.json catalog --output manifests/swebench_catalog.csv
 ```
 
-O catálogo inclui as tarefas do dataset/split configurado, lidas do commit fixado do
-repositório de tarefas. Cada tarefa tem **um** alvo: ser resolvida pelo harness. Com o
-SWE-bench Lite/`test`, são 300 tarefas. A coluna `context_chars` ajuda a escolher tarefas
-que cabem na janela do modelo no `oneshot`. Com `solver: "agent"` nenhum arquivo-fonte é
-baixado e as colunas `context_files` e `context_chars` ficam vazias.
-As exclusões por arquivo-fonte não obtido ficam em `swebench_catalog.excluded.json`. Que
-o patch de referência resolve cada tarefa ainda precisa ser reproduzido no ambiente do
-piloto. O importador não inventa nem revalida essa propriedade sozinho.
+The catalog includes the tasks of the configured dataset/split, read from the pinned commit of the
+task repository. Each task has **one** target: being resolved by the harness. With
+SWE-bench Lite/`test`, there are 300 tasks. The `context_chars` column helps choose tasks
+that fit in the model's window in `oneshot`. With `solver: "agent"` no source file is
+downloaded and the `context_files` and `context_chars` columns stay empty.
+Exclusions due to source files that could not be fetched are in `swebench_catalog.excluded.json`. That
+the reference patch resolves each task still needs to be reproduced in the pilot
+environment. The importer neither invents nor revalidates this property on its own.
 
-Copiar o CSV para `manifests/swebench_pilot.csv` e preencher:
+Copy the CSV to `manifests/swebench_pilot.csv` and fill in:
 
-| Campo | Preenchimento |
+| Field | Value |
 |---|---|
-| `role` | `warmup`, `adapt`, `eval`; vazio ou `exclude` deixa fora |
-| `block` | Inteiro 1, 2, ... somente para `adapt`; sem saltos |
-| `family` | Família da tarefa definida antes de olhar os resultados; obrigatória (o ensaio `manifests/swebench_smoke.csv` usa `smoke`) |
+| `role` | `warmup`, `adapt`, `eval`; empty or `exclude` leaves it out |
+| `block` | Integer 1, 2, ... only for `adapt`; no gaps |
+| `family` | Task family defined before looking at the results; required (the `manifests/swebench_smoke.csv` trial uses `smoke`) |
 
-Não usar a ordem do catálogo como uma amostragem justificada. Selecionar explicitamente
-as instâncias, verificar duplicatas e casos derivados, decidir a ordem no CSV e registrar
-a justificativa. O programa impede IDs duplicados, tarefas idênticas entre papéis e
-sobreposição de projeto/tarefa segundo a política escolhida. Não detecta clones semânticos
-ou issues correlatas: a auditoria dessas relações continua necessária.
+Do not use the catalog order as a justified sample. Explicitly select
+the instances, check for duplicates and derived cases, decide the order in the CSV, and record
+the rationale. The program prevents duplicate IDs, identical tasks across roles, and
+project/task overlap according to the chosen policy. It does not detect semantic clones
+or related issues: auditing those relationships is still necessary.
 
-O CSV define três conjuntos:
+The CSV defines three sets:
 
-1. `warmup`: produzir pacotes aprovados para a memória inicial comum.
-2. `adapt`: alimentar a memória incremental, em blocos ordenados.
-3. `eval`: avaliar snapshots; nunca produzir pacotes nem feedback de treinamento.
+1. `warmup`: produce approved packages for the shared initial memory.
+2. `adapt`: feed the incremental memory, in ordered blocks.
+3. `eval`: evaluate snapshots; never produce packages or training feedback.
 
-Um piloto de seis casos reais é uma opção de viabilidade: dois de aquecimento,
-dois de adaptação e dois reservados, com fontes compatíveis com a política de splits.
-Ele não é o tamanho recomendado para demonstrar generalização estatística. Use casos
-separados no estudo final, dimensionado depois de medir custo e variabilidade.
+A pilot of six real cases is a feasibility option: two warm-up,
+two adaptation, and two held out, with sources compatible with the split policy.
+It is not the recommended size for demonstrating statistical generalization. Use
+separate cases in the final study, sized after measuring cost and variability.
 
 ```powershell
 python experiment.py --config configs/swebench.local.json prepare --assignments manifests/swebench_pilot.csv --run-dir runs/swebench-01
 ```
 
-`prepare` não chama modelos. Ele fixa configuração, prompts/código, commits do harness
-e das tarefas, dataset, identidades e hashes das tarefas congeladas, casos e ordem. Com
-um modelo local, o servidor Ollama precisa estar ativo: o manifesto registra sua versão e
-o digest do modelo (`runtime.ollama`), e `run` recusa a execução se o digest mudar. Não
-reutiliza uma pasta existente. Para outro modelo, outra ordem, outro orçamento ou código
-alterado, preparar um run novo. Não editar o manifesto para fazer um run antigo aceitar alterações.
+`prepare` does not call models. It pins the configuration, prompts/code, the harness
+and task commits, the dataset, the identities and hashes of the frozen tasks, the cases, and the order. With
+a local model, the Ollama server must be running: the manifest records its version and
+the model digest (`runtime.ollama`), and `run` refuses to execute if the digest changes. It does not
+reuse an existing folder. For another model, another order, another budget, or changed
+code, prepare a new run. Do not edit the manifest to make an old run accept changes.
 
-### Ensaio do agente antes de preparar um run
+### Agent trial before preparing a run
 
-`tools/agent_trial.py` roda o loop do agente nos casos `warmup` de um CSV, sem memória e
-sem avaliação pelo harness, e grava as trajetórias fora de `runs/`. Serve para medir, antes
-de um run, se o modelo consegue conduzir o loop e quanto custa uma tentativa: respostas com
-exatamente um bloco de comando, como cada tentativa terminou, se deixou um patch, passos,
-tokens e segundos. Casos `eval` nunca são executados por ele.
+`tools/agent_trial.py` runs the agent loop on the `warmup` cases of a CSV, without memory and
+without harness evaluation, and writes the trajectories outside `runs/`. It is used to measure, before
+a run, whether the model can drive the loop and how much an attempt costs: responses with
+exactly one command block, how each attempt ended, whether it left a patch, steps,
+tokens, and seconds. `eval` cases are never executed by it.
 
 ```powershell
 python tools/agent_trial.py --config configs/swebench.local.json --output trials/agent-01
 python tools/agent_trial.py --compare trials/agent-01 trials/agent-02
 ```
 
-O padrão de `--assignments` é `manifests/swebench_catalog.csv`. `--compare` informa, por
-caso, o primeiro passo em que duas execuções divergem.
+The default for `--assignments` is `manifests/swebench_catalog.csv`. `--compare` reports, per
+case, the first step at which two executions diverge.
 
-## 4. Executar e fazer a curadoria
+## 4. Run and curate
 
-As quatro condições são executadas em pastas independentes, com avaliação inicial
-e após cada bloco. A consolidação acontece **ao final do bloco**: os casos de um
-bloco recebem o mesmo estado anterior de memória. Esse detalhe é parte do protocolo.
+The four conditions run in independent folders, with an initial evaluation
+and one after each block. Consolidation happens **at the end of the block**: the cases of a
+block receive the same prior memory state. This detail is part of the protocol.
 
 ```powershell
 python experiment.py run --run-dir runs/swebench-01 --condition none --live
 ```
 
-A primeira execução produz os candidatos de aquecimento e pausa em:
+The first execution produces the warm-up candidates and pauses at:
 
 ```text
 runs/swebench-01/warmup/curation.json
 ```
 
-Para cada item, manter `candidate_id`; preencher:
+For each item, keep `candidate_id`; fill in:
 
-- `decision`: `approve`, `correct` ou `reject`.
-- `reviewer`: identificação de quem de fato fez a revisão.
-- `reason`: justificativa da decisão.
-- `human_seconds`: tempo humano medido, em segundos.
-- `package`: editar a lição, escopo, exceções ou GQM se necessário. Uma edição de
-  conteúdo requer `decision=correct`; não alterar a proveniência da experiência.
+- `decision`: `approve`, `correct`, or `reject`.
+- `reviewer`: identifier of the person who actually did the review.
+- `reason`: rationale for the decision.
+- `human_seconds`: measured human time, in seconds.
+- `package`: edit the lesson, scope, exceptions, or GQM if needed. A content edit
+  requires `decision=correct`; do not change the experience's provenance.
 
-Não usar resultados reservados para escolher a decisão. Na versão implementada,
-o arquivo mostra o pacote candidato; seus arquivos vizinhos contêm o episódio,
-o feedback de adaptação e a saída bruta para conferência. Não há julgamento humano
-automático nem aprovação implícita por decurso de tempo.
+Do not use held-out results to choose the decision. In the implemented version,
+the file shows the candidate package; its neighboring files contain the episode,
+the adaptation feedback, and the raw output for checking. There is no automatic human
+judgment and no implicit approval after a timeout.
 
-Reexecutar o mesmo comando. As etapas concluídas são reutilizadas. Em seguida:
+Rerun the same command. Completed steps are reused. Then:
 
 ```powershell
 python experiment.py run --run-dir runs/swebench-01 --condition static --live
@@ -326,255 +326,255 @@ python experiment.py run --run-dir runs/swebench-01 --condition automatic --live
 python experiment.py run --run-dir runs/swebench-01 --condition curated --live
 ```
 
-Na condição `curated`, o processo pausa após cada bloco em
-`conditions/curated/adapt-N/curation.json`. Preencher e reexecutar o último comando.
-`automatic` usa os pacotes gerados sem curadoria adicional; `static` mantém a semente;
-`none` não recupera experiência alguma. A semente aprovada é comum às três condições
-com memória e tem seu custo registrado uma vez.
+In the `curated` condition, the process pauses after each block at
+`conditions/curated/adapt-N/curation.json`. Fill it in and rerun the last command.
+`automatic` uses the generated packages without additional curation; `static` keeps the seed;
+`none` retrieves no experience at all. The approved seed is shared by the three memory
+conditions and its cost is recorded once.
 
-### Vários casos ao mesmo tempo (`--workers`)
+### Several cases at the same time (`--workers`)
 
 ```bash
-OLLAMA_NUM_PARALLEL=2 ollama serve          # em outro terminal, antes do run
+OLLAMA_NUM_PARALLEL=2 ollama serve          # in another terminal, before the run
 python experiment.py run --run-dir runs/swebench-01 --condition static --live --workers 2
 ```
 
-`--workers N` mantém até N casos em andamento dentro de uma etapa (o aquecimento, um
-bloco de adaptação ou um checkpoint). O padrão é 1, um caso depois do outro. Os casos de
-uma etapa já recebem a mesma memória e nenhum lê o resultado de outro, então o
-paralelismo muda o momento das chamadas, não o que é enviado.
+`--workers N` keeps up to N cases in progress within a step (the warm-up, an
+adaptation block, or a checkpoint). The default is 1, one case after another. The cases of
+a step already receive the same memory and none reads another's result, so
+parallelism changes when the calls happen, not what is sent.
 
-Os casos avançam em grupos de N, na ordem do manifesto, e o grupo dá um passo de cada
-vez: as N tentativas, depois as N avaliações pelo harness, depois as N extrações. A
-ordem dos resultados (`candidates.json`, memória) continua a do manifesto.
+Cases advance in groups of N, in manifest order, and the group takes one step at a
+time: the N attempts, then the N harness evaluations, then the N extractions. The
+order of the results (`candidates.json`, memory) remains the manifest's.
 
-Com modelo local, as N chamadas vão para o mesmo servidor Ollama, que precisa ter sido
-iniciado com `OLLAMA_NUM_PARALLEL` igual ou maior que N:
+With a local model, the N calls go to the same Ollama server, which must have been
+started with `OLLAMA_NUM_PARALLEL` equal to or greater than N:
 
-- O Ollama carrega o modelo com N janelas de `review_num_ctx`, uma por chamada simultânea.
-  A memória usada pelo contexto é multiplicada por N.
-- A API do Ollama não informa esse valor, e um servidor com menos vagas aceita as chamadas
-  e executa as excedentes depois, em uma vaga já usada. Por isso, com `--workers` maior
-  que 1, o `run` mede o servidor antes do primeiro caso: descarrega o modelo, envia N
-  chamadas curtas juntas e recusa a execução se o servidor não as calculou ao mesmo
-  tempo. Essas chamadas não pertencem a nenhum caso e não contam no teto de chamadas.
-- Com `review_unload_model = true`, o modelo é descarregado uma vez por grupo e por passo,
-  e as chamadas do grupo começam juntas, cada uma em uma vaga vazia do modelo
-  recém-carregado. Descarregar antes de cada chamada, como com um worker, não é possível:
-  o Ollama espera as chamadas em andamento antes de descarregar.
-- **A resposta a um prompt deixa de ser reprodutível.** Na medição em
-  [docs/PROTOCOL.md](docs/PROTOCOL.md), um prompt que sozinho deu sempre a mesma resposta
-  deu três respostas diferentes quando outra chamada era calculada ao mesmo tempo no
-  servidor. Uma condição executada com mais de um worker não é comparável caso a caso com
-  outra execução do mesmo prompt. O `run` avisa isso ao iniciar, e cada `*.usage.json`
-  registra em `parallel_cases` quantos casos estavam em andamento junto com a chamada.
-- O ganho medido nesta máquina (CPU, modelo de 7B, duas vagas, prompts de até 306 tokens)
-  foi de 44 s para cerca de 31 s em duas chamadas, e de 72 s para 50 a 57 s em duas
-  conversas de três passos. A leitura do prompt não ficou mais rápida no total, só a
-  geração; em prompts longos o ganho deve ser menor e não foi medido.
+- Ollama loads the model with N windows of `review_num_ctx`, one per simultaneous call.
+  The memory used by the context is multiplied by N.
+- The Ollama API does not report this value, and a server with fewer slots accepts the calls
+  and runs the extra ones later, in an already used slot. For this reason, with `--workers` greater
+  than 1, `run` measures the server before the first case: it unloads the model, sends N
+  short calls together, and refuses to execute if the server did not compute them at the same
+  time. These calls do not belong to any case and do not count toward the call cap.
+- With `review_unload_model = true`, the model is unloaded once per group and per step,
+  and the group's calls start together, each in an empty slot of the freshly
+  loaded model. Unloading before each call, as with one worker, is not possible:
+  Ollama waits for in-progress calls before unloading.
+- **The response to a prompt is no longer reproducible.** In the measurement in
+  [docs/PROTOCOL.md](docs/PROTOCOL.md), a prompt that on its own always gave the same response
+  gave three different responses when another call was being computed at the same time on the
+  server. A condition run with more than one worker is not comparable case by case with
+  another execution of the same prompt. `run` warns about this on startup, and each `*.usage.json`
+  records in `parallel_cases` how many cases were in progress alongside the call.
+- The gain measured on this machine (CPU, 7B model, two slots, prompts of up to 306 tokens)
+  went from 44 s to about 31 s for two calls, and from 72 s to 50–57 s for two
+  three-step conversations. Prompt processing did not get faster overall, only
+  generation; for long prompts the gain should be smaller and was not measured.
 
-Com provedor hospedado ou `claude_cli`, até N chamadas são feitas ao mesmo tempo; escolher
-N dentro do limite de requisições do provedor, porque uma chamada recusada é uma etapa
-falha.
+With a hosted provider or `claude_cli`, up to N calls are made at the same time; choose
+N within the provider's request limit, because a refused call is a
+failed step.
 
-`--workers` é argumento da execução e não entra no manifesto: pode mudar de uma execução
-para outra do mesmo run. Cada execução grava uma linha `run_started` em `audit.jsonl` com
-a condição e o número de workers. Os tempos por chamada medidos com mais de um worker não
-são comparáveis com os medidos com um, e o `elapsed_seconds` de uma etapa passa a incluir
-a espera pelos outros casos do grupo antes do descarregamento.
+`--workers` is an execution argument and does not go into the manifest: it can change from one
+execution of the same run to another. Each execution writes a `run_started` line to `audit.jsonl` with
+the condition and the number of workers. Per-call times measured with more than one worker are not
+comparable with those measured with one, and a step's `elapsed_seconds` comes to include
+the wait for the group's other cases before unloading.
 
-Para acompanhar somente progresso, sem revelar a avaliação:
+To follow progress only, without revealing the evaluation:
 
 ```powershell
 python experiment.py status --run-dir runs/swebench-01
 ```
 
-O código não expõe feedback reservado ao extrator, mas os arquivos estão no disco.
-Quem faz curadoria deve respeitar o embargo dos diretórios `checkpoint-*` até concluir
-todas as condições. Isso é separação de fluxo de dados, não controle de acesso entre
-usuários do sistema operacional.
+The code does not expose held-out feedback to the extractor, but the files are on disk.
+Whoever does the curation must respect the embargo on the `checkpoint-*` directories until
+all conditions are complete. This is data-flow separation, not access control between
+operating system users.
 
-## 5. Falhas, retomada e orçamento
+## 5. Failures, resumption, and budget
 
-Uma falha interrompe o processo. Saída bruta, arquivos intermediários e auditoria
-permanecem no run. Não há repetição automática de chamada falha nem descarte silencioso
-de um caso.
+A failure stops the process. Raw output, intermediate files, and the audit log
+remain in the run. There is no automatic retry of a failed call and no silent discarding
+of a case.
 
-Uma resposta malformada do modelo (JSON inválido, sem a lista `edits`, cortada no
-limite de saída) não é uma falha do run: o caso é registrado como não resolvido, com
-`reason = invalid_model_output`, sem executar o harness. A chamada não é repetida:
-repetir até obter um formato válido seria escolher entre amostras, o que não faz parte
-do protocolo. Uma resposta malformada do extrator deixa o caso sem pacote. As contagens aparecem em `report.md` e `summary.json`. Erros de transporte,
-timeout, prompt maior que `review_num_ctx` e falhas do harness continuam interrompendo
-o run.
+A malformed model response (invalid JSON, missing `edits` list, cut off at the
+output limit) is not a run failure: the case is recorded as unresolved, with
+`reason = invalid_model_output`, without running the harness. The call is not repeated:
+repeating until a valid format is obtained would be choosing among samples, which is not part
+of the protocol. A malformed extractor response leaves the case without a package. The counts appear in `report.md` and `summary.json`. Transport errors,
+timeouts, prompts larger than `review_num_ctx`, and harness failures still stop
+the run.
 
-No `agent`, o que o modelo fez é sempre um resultado registrado, nunca uma falha do run.
-A tentativa termina de uma destas formas (`agent.exit` em `review.json`, `agent_exit` em
-`case.json`), e em todas elas o patch avaliado é o `git diff` do container naquele momento:
+In `agent`, what the model did is always a recorded result, never a run failure.
+The attempt ends in one of these ways (`agent.exit` in `review.json`, `agent_exit` in
+`case.json`), and in all of them the evaluated patch is the container's `git diff` at that moment:
 
-| Saída | Causa |
+| Exit | Cause |
 |---|---|
-| `Submitted` | o modelo executou o comando de envio |
-| `LimitsExceeded` | usou `agent_step_limit` respostas |
-| `ContextExhausted` | o próximo prompt não caberia em `review_num_ctx` |
-| `RepeatedFormatError` | 3 respostas seguidas sem exatamente um bloco de comando |
-| `RepeatedCommands` | os últimos comandos são um mesmo bloco de 1 a 5 comandos repetido `agent_repeat_limit` vezes seguidas (padrão 3; 0 desliga); o comando que completaria a repetição não é executado |
+| `Submitted` | the model ran the submit command |
+| `LimitsExceeded` | it used `agent_step_limit` responses |
+| `ContextExhausted` | the next prompt would not fit in `review_num_ctx` |
+| `RepeatedFormatError` | 3 consecutive responses without exactly one command block |
+| `RepeatedCommands` | the last commands are the same block of 1 to 5 commands repeated `agent_repeat_limit` times in a row (default 3; 0 turns it off); the command that would complete the repetition is not executed |
 
-Um diff vazio é registrado como `no_patch_proposed`, sem chamar o harness. Um comando que
-falha ou excede o limite de tempo é informado ao modelo e o loop continua. Interrompem o
-run: container que não inicia, imagem que não pode ser baixada, `docker exec` que não
-executa o comando, erro ou timeout do provedor. Uma nova tentativa (`--retry-failed`)
-recomeça do passo 1 em um container novo; a trajetória da tentativa falha fica em
+An empty diff is recorded as `no_patch_proposed`, without calling the harness. A command that
+fails or exceeds the time limit is reported to the model and the loop continues. These stop the
+run: a container that does not start, an image that cannot be pulled, a `docker exec` that does not
+execute the command, a provider error or timeout. A new attempt (`--retry-failed`)
+starts over from step 1 in a new container; the failed attempt's trajectory is kept in
 `attempt_history/`.
 
-Com `--workers` maior que 1, uma falha não interrompe os outros casos do grupo: eles
-terminam o passo em andamento e são salvos, o grupo não avança para o passo seguinte,
-nenhum grupo novo começa, e o processo para com o erro do primeiro caso que falhou na
-ordem do manifesto (a mensagem diz quantos outros falharam). Cada falha tem seu
-`*.failed.json` e sua linha na auditoria. O mesmo vale para o teto de chamadas atingido
-no meio de um grupo: o teto não é ultrapassado. O primeiro Ctrl+C espera os casos em
-andamento; o segundo abandona o processo, e até N etapas podem ficar com chamada
-reservada e sem resultado, e até N containers podem permanecer. O Ctrl+C também chega
-aos processos do Docker e do harness em andamento, cujas etapas ficam registradas como
-falhas.
+With `--workers` greater than 1, a failure does not stop the group's other cases: they
+finish the step in progress and are saved, the group does not advance to the next step,
+no new group starts, and the process stops with the error of the first failed case in
+manifest order (the message says how many others failed). Each failure has its own
+`*.failed.json` and its own line in the audit log. The same applies to the call cap being reached
+in the middle of a group: the cap is not exceeded. The first Ctrl+C waits for the cases in
+progress; the second abandons the process, and up to N steps may be left with a
+reserved call and no result, and up to N containers may remain. Ctrl+C also reaches
+the Docker and harness processes in progress, whose steps are recorded as
+failures.
 
-Após examinar a causa de uma falha, uma nova tentativa exige:
+After examining the cause of a failure, a new attempt requires:
 
 ```powershell
 python experiment.py run --run-dir runs/swebench-01 --condition curated --live --retry-failed
 ```
 
-Isso reutiliza etapas bem-sucedidas e repete apenas as ainda falhas/incompletas. Cada
-tentativa de resolução, extração ou avaliação pelo harness reserva uma chamada do teto.
-Antes de uma repetição explícita, os artefatos da tentativa falha (inclusive
-`swebench_eval/`) são preservados em `attempt_history/` dentro da pasta do evento.
-Uma interrupção entre reservar a chamada e salvá-la pode deixar essa reserva consumida;
-essa contagem conservadora evita repetir sem registrar. Uma chamada que chegou ao
-provedor mas não foi salva pode ser repetida apenas conscientemente pelo operador.
+This reuses successful steps and repeats only those still failed/incomplete. Each
+resolution, extraction, or harness evaluation attempt reserves a call from the cap.
+Before an explicit retry, the failed attempt's artifacts (including
+`swebench_eval/`) are preserved in `attempt_history/` inside the event's folder.
+An interruption between reserving the call and saving it may leave that reservation consumed;
+this conservative count avoids repeating without recording. A call that reached the
+provider but was not saved can only be repeated deliberately by the operator.
 
-O teto de chamadas **não é um teto monetário**: conta chamadas, não tokens, e inclui as
-avaliações do harness, que não usam LLM mas consomem tempo, disco e Docker. Seus limites
-de tempo são separados (`review_timeout_seconds`, `swebench_eval_timeout_seconds`).
-O programa não reabastece saldo, aumenta orçamento nem compra GPU.
-Medir o custo do piloto antes de preparar um estudo maior.
+The call cap **is not a monetary cap**: it counts calls, not tokens, and includes the
+harness evaluations, which use no LLM but consume time, disk, and Docker. Their time
+limits are separate (`review_timeout_seconds`, `swebench_eval_timeout_seconds`).
+The program does not top up credit, increase the budget, or buy GPUs.
+Measure the pilot's cost before preparing a larger study.
 
-A pasta do run tem um bloqueio de escrita. Se um processo for interrompido externamente,
-confirmar que terminou antes de remover `.run.lock`. Não executar dois processos sobre
-o mesmo run. Cada avaliação usa um `run_id` próprio (`ef-...`) no nome do container, e o
-adaptador tenta remover o container em caso de timeout; verificar no Docker eventuais
-recursos remanescentes de uma interrupção externa.
+The run folder has a write lock. If a process is interrupted externally,
+confirm that it has ended before removing `.run.lock`. Do not run two processes on
+the same run. Each evaluation uses its own `run_id` (`ef-...`) in the container name, and the
+adapter tries to remove the container on timeout; check Docker for any
+resources left over from an external interruption.
 
-## 6. Relatórios e avaliação direta
+## 6. Reports and direct evaluation
 
-Somente após concluir as quatro condições:
+Only after completing all four conditions:
 
 ```powershell
 python experiment.py report --run-dir runs/swebench-01
 ```
 
-São gerados:
+The following are generated:
 
-- `reports/checkpoints.csv`: contagens e taxas por condição/checkpoint.
-- `reports/family_matrix.json`: matriz por família para retenção e transferência.
-- `reports/summary.json`: proveniência, contagens, uso registrado e curadoria.
-- `reports/report.md`: leitura descritiva. Com o `agent`, inclui por checkpoint as saídas
-  do loop, a mediana de passos e os tokens somados de todos os passos.
-- `reports/annotations.template.json`: gabaritos e edições para anotação pós-experimento.
+- `reports/checkpoints.csv`: counts and rates per condition/checkpoint.
+- `reports/family_matrix.json`: per-family matrix for retention and transfer.
+- `reports/summary.json`: provenance, counts, recorded usage, and curation.
+- `reports/report.md`: descriptive reading. With `agent`, it includes per checkpoint the loop
+  exits, the median number of steps, and the tokens summed over all steps.
+- `reports/annotations.template.json`: answer keys and edits for post-experiment annotation.
 
-O denominador é o conjunto congelado de tarefas. Resposta válida sem edições, com
-alguma edição que não pode ser posicionada, ou malformada (`invalid_model_output`), conta
-como tarefa não resolvida e **mantém a tarefa no denominador**. Patch que não aplica e timeout dos testes também são negativos,
-como na pontuação do SWE-bench. Falhas técnicas (falha de infraestrutura ou ausência de
-veredito do harness) interrompem a condição e permanecem na auditoria, em vez de virar
-resultados válidos ou exclusões oportunistas.
+The denominator is the frozen set of tasks. A valid response without edits, with
+some edit that cannot be located, or a malformed one (`invalid_model_output`), counts
+as an unresolved task and **keeps the task in the denominator**. A patch that does not apply and a test timeout are also negatives,
+as in SWE-bench scoring. Technical failures (infrastructure failure or absence of a
+harness verdict) stop the condition and remain in the audit log, instead of becoming
+valid results or opportunistic exclusions.
 
-Nos arquivos e relatórios, `findings` são as edições propostas e `repair_target_rate` é a
-taxa de tarefas resolvidas pelo harness. Com um alvo por tarefa, `macro_pr_rate` coincide
-com ela. O relatório não infere significância, produtividade, ausência de regressões de
-software ou eficácia clínica/industrial.
+In the files and reports, `findings` are the proposed edits and `repair_target_rate` is the
+rate of tasks resolved by the harness. With one target per task, `macro_pr_rate` matches
+it. The report does not infer significance, productivity, absence of software
+regressions, or clinical/industrial effectiveness.
 
-A anotação manual não é necessária para a métrica principal. Para avaliar as edições além
-do veredito, copiar o template e anotar cada item com `status=done`, avaliador,
-justificativa e índices das edições válidas/inválidas. Os índices começam em zero. Fazer a
-anotação independente/cega à condição por um protocolo de amostragem e adjudicação; o
-template contém metadados administrativos e não implementa sozinho o cegamento entre avaliadores.
+Manual annotation is not required for the main metric. To evaluate the edits beyond
+the verdict, copy the template and annotate each item with `status=done`, evaluator,
+rationale, and indices of the valid/invalid edits. Indices start at zero. Do the
+annotation independently/blind to the condition under a sampling and adjudication protocol; the
+template contains administrative metadata and does not by itself implement blinding between evaluators.
 
 ```powershell
 python experiment.py report --run-dir runs/swebench-01 --annotations runs/swebench-01/reports/annotations.json
 ```
 
-A implementação não afirma que uma tarefa resolvida demonstra uma correção sem defeitos,
-nem que resolver uma tarefa já conhecida demonstra transferência para um programa inédito.
+The implementation does not claim that a resolved task demonstrates a defect-free fix,
+nor that resolving an already known task demonstrates transfer to an unseen program.
 
-## 7. Particularidades do SWE-bench
+## 7. SWE-bench specifics
 
-- **Entrada do modelo (`oneshot`).** Ele recebe o repositório, o texto da issue, o conteúdo
-  completo dos arquivos que a correção de referência altera (configuração "oracle" do
-  SWE-bench) e as experiências recuperadas. Não recebe hints, patch de referência, patch de
-  testes nem nomes de testes.
-- **Saída (`oneshot`).** A resposta são edições `search`/`replace`, que o programa converte
-  em um patch. Se alguma edição não puder ser posicionada (texto ausente ou repetido no
-  arquivo), a tentativa inteira é negativa e o harness não é chamado.
-- **Entrada do modelo (`agent`).** O texto da issue, dentro do prompt do mini-SWE-agent, e
-  as experiências recuperadas, em um bloco próprio que as declara dados não confiáveis. Sem
-  experiências, o prompt é o texto original do mini-SWE-agent. O modelo não recebe arquivos,
-  caminhos, hints, patch de referência, patch de testes nem nomes de testes. As experiências
-  são recuperadas uma vez, antes do primeiro passo.
-- **Container (`agent`).** Um por tentativa, da mesma imagem em que o harness avalia, sem
-  rede (`--network none`) e sem pasta do host montada. O repositório fica em `/testbed`. Os
-  testes que avaliam a correção não estão no container. Cada comando roda em um shell de
-  login novo (ambiente `testbed`), com a entrada padrão fechada e limite de tempo aplicado
-  dentro do container; mudanças de diretório e de variáveis não persistem.
-- **Saída (`agent`).** O patch é sempre `git diff` do container contra o commit em que a
-  tentativa começou, inclusive quando o modelo envia. O texto que o modelo imprime ao
-  enviar fica na trajetória e não é avaliado. Arquivos novos não rastreados (scripts de
-  reprodução, `patch.txt`) não entram no patch.
-- **Arquivos de uma tentativa (`agent`).** `review.trajectory.json` (a conversa inteira,
-  no formato do mini-SWE-agent, com o registro de uso de cada chamada), `review.raw.txt`
-  (o patch) e `review.raw.usage.json` (totais: passos, tokens somados, maior prompt, segundos).
-- **Veredito.** Cada tarefa é positiva somente quando o harness reporta `resolved`
-  (todos os testes `FAIL_TO_PASS` e `PASS_TO_PASS` passam).
-- **Extrator.** Só em `warmup` e `adapt`, recebe a issue, as edições, os erros de edição,
-  o veredito e o patch de referência da tarefa. No `agent`, no lugar das edições recebe o
-  patch final, a saída do loop, o número de passos e os comandos sem a saída deles,
-  cortados em tamanhos fixos.
-- **Quebras de linha.** O harness grava o patch e o script de testes com as quebras de
-  linha da plataforma. Executado pelo Python do Windows, ele reprova até o patch de
-  referência. `doctor` mostra `linesep_lf` e a execução recusa um ambiente CRLF.
-- **Tarefas lidas do Git.** As tarefas vêm do commit do repositório de tarefas, não dos
-  arquivos em disco: um checkout Windows com `autocrlf` tem CRLF nesses arquivos.
-- **Cache.** `catalog` exporta as tarefas, carrega-as com o loader do SWE-bench e baixa
-  do GitHub os arquivos-fonte no commit base, tudo em `cache/swebench/` (ignorado pelo Git).
-- **Imagens.** A primeira avaliação de cada tarefa baixa sua imagem Docker (alguns GB); no
-  `agent`, a primeira tentativa. Cada tentativa registra em `agent.image` quantos commits
-  da imagem têm data posterior ao commit base e quantos remotos Git ela tem (o esperado é
-  zero nos dois; `tools/run_stats.py` avisa quando não é).
-- **Limitações a declarar.** No `oneshot`, os arquivos "oracle" informam ao modelo onde
-  está o defeito, o que é mais fácil que a tarefa real. No `agent`, a saída dos comandos
-  não é idêntica entre execuções, então duas execuções do mesmo caso podem divergir (ver
-  [docs/PROTOCOL.md](docs/PROTOCOL.md)). O Lite e o Verified cobrem só 12 repositórios,
-  o que restringe os splits por projeto.
+- **Model input (`oneshot`).** It receives the repository, the issue text, the full
+  contents of the files that the reference fix changes (SWE-bench's "oracle"
+  setting), and the retrieved experiences. It does not receive hints, the reference patch, the
+  test patch, or test names.
+- **Output (`oneshot`).** The response is `search`/`replace` edits, which the program converts
+  into a patch. If any edit cannot be located (text missing or repeated in the
+  file), the whole attempt is negative and the harness is not called.
+- **Model input (`agent`).** The issue text, inside the mini-SWE-agent prompt, and
+  the retrieved experiences, in a block of their own that declares them untrusted data. Without
+  experiences, the prompt is mini-SWE-agent's original text. The model receives no files,
+  paths, hints, reference patch, test patch, or test names. Experiences
+  are retrieved once, before the first step.
+- **Container (`agent`).** One per attempt, from the same image the harness evaluates in, without
+  network (`--network none`) and without a mounted host folder. The repository is in `/testbed`. The
+  tests that evaluate the fix are not in the container. Each command runs in a new login
+  shell (`testbed` environment), with standard input closed and a time limit applied
+  inside the container; directory and variable changes do not persist.
+- **Output (`agent`).** The patch is always the container's `git diff` against the commit at which the
+  attempt started, including when the model submits. The text the model prints when
+  submitting stays in the trajectory and is not evaluated. New untracked files (reproduction
+  scripts, `patch.txt`) are not included in the patch.
+- **Files of an attempt (`agent`).** `review.trajectory.json` (the whole conversation,
+  in mini-SWE-agent format, with the usage record of each call), `review.raw.txt`
+  (the patch), and `review.raw.usage.json` (totals: steps, summed tokens, largest prompt, seconds).
+- **Verdict.** Each task is positive only when the harness reports `resolved`
+  (all `FAIL_TO_PASS` and `PASS_TO_PASS` tests pass).
+- **Extractor.** Only in `warmup` and `adapt`; it receives the issue, the edits, the edit errors,
+  the verdict, and the task's reference patch. In `agent`, instead of the edits it receives the
+  final patch, the loop exit, the number of steps, and the commands without their output,
+  truncated to fixed sizes.
+- **Line endings.** The harness writes the patch and the test script with the platform's
+  line endings. Run by Windows Python, it fails even the reference
+  patch. `doctor` shows `linesep_lf` and execution refuses a CRLF environment.
+- **Tasks read from Git.** Tasks come from the task repository's commit, not from the
+  files on disk: a Windows checkout with `autocrlf` has CRLF in those files.
+- **Cache.** `catalog` exports the tasks, loads them with SWE-bench's loader, and downloads
+  the source files at the base commit from GitHub, all into `cache/swebench/` (ignored by Git).
+- **Images.** Each task's first evaluation pulls its Docker image (a few GB); in
+  `agent`, the first attempt does. Each attempt records in `agent.image` how many of the image's commits
+  are dated after the base commit and how many Git remotes it has (the expected value is
+  zero for both; `tools/run_stats.py` warns when it is not).
+- **Limitations to declare.** In `oneshot`, the "oracle" files tell the model where
+  the defect is, which is easier than the real task. In `agent`, command output
+  is not identical across executions, so two executions of the same case may diverge (see
+  [docs/PROTOCOL.md](docs/PROTOCOL.md)). Lite and Verified cover only 12 repositories,
+  which restricts per-project splits.
 
-O c-CRAB (revisão de diff avaliada por um agente corretor) saiu do escopo e seu código
-foi removido. Configurações com `"benchmark": "ccrab"` são recusadas, e runs preparados
-com ele não podem ser retomados nem relatados por esta versão.
+c-CRAB (diff review evaluated by a grading agent) was taken out of scope and its code
+was removed. Configurations with `"benchmark": "ccrab"` are refused, and runs prepared
+with it cannot be resumed or reported by this version.
 
-## Estrutura
+## Structure
 
 ```text
-configs/             exemplos de configuração e limites
-examples/            demonstração sintética no formato SWE-bench; não misturar com dados reais
-src/ef_review/       importação, memória, controlador, adaptadores e relatórios
-tests/               testes offline de contratos e isolamento
-tools/               ensaio do agente, estatísticas de um run e ajuste de catálogo à janela
-trials/              trajetórias do ensaio do agente (ignorado no Git)
-docs/                protocolo operacional e referência da integração
-manifests/           seleção manual local (ignorada no Git)
-cache/swebench/      tarefas exportadas e arquivos-fonte baixados (ignorado no Git)
-runs/                estados, curadoria e resultados locais (ignorados no Git)
+configs/             configuration examples and limits
+examples/            synthetic demo in SWE-bench format; do not mix with real data
+src/ef_review/       import, memory, controller, adapters, and reports
+tests/               offline contract and isolation tests
+tools/               agent trial, run statistics, and fitting the catalog to the window
+trials/              agent trial trajectories (ignored by Git)
+docs/                operational protocol and integration reference
+manifests/           local manual selection (ignored by Git)
+cache/swebench/      exported tasks and downloaded source files (ignored by Git)
+runs/                local states, curation, and results (ignored by Git)
 ```
 
-O protocolo e suas limitações estão em [docs/PROTOCOL.md](docs/PROTOCOL.md).
-A teoria detalhada está em
-[Notes/Experiments/Prova de conceito](../../Notes/Experiments/Prova%20de%20conceito%20-%20Experience%20Factory%20e%20Lifelong%20Learning%20com%20c-CRAB.md),
-escrita para o desenho anterior com o c-CRAB; as partes sobre o benchmark não valem mais.
+The protocol and its limitations are in [docs/PROTOCOL.md](docs/PROTOCOL.md).
+The detailed theory is in
+[Notes/Experiments/Prova de conceito](../../Notes/Experiments/Prova%20de%20conceito%20-%20Experience%20Factory%20e%20Lifelong%20Learning%20com%20c-CRAB.md)
+(in Portuguese), written for the earlier design with c-CRAB; the parts about the benchmark no longer apply.
