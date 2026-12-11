@@ -575,6 +575,3 @@ runs/                local states, curation, and results (ignored by Git)
 ```
 
 The protocol and its limitations are in [docs/PROTOCOL.md](docs/PROTOCOL.md).
-The detailed theory is in
-[Notes/Experiments/Prova de conceito](../../Notes/Experiments/Prova%20de%20conceito%20-%20Experience%20Factory%20e%20Lifelong%20Learning%20com%20c-CRAB.md)
-(in Portuguese), written for the earlier design with c-CRAB; the parts about the benchmark no longer apply.
