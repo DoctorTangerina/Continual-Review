@@ -575,3 +575,7 @@ runs/                local states, curation, and results (ignored by Git)
 ```
 
 The protocol and its limitations are in [docs/PROTOCOL.md](docs/PROTOCOL.md).
+
+## License
+
+Released under the [MIT License](LICENSE).
