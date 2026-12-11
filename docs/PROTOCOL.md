@@ -1,334 +1,334 @@
-# Protocolo operacional da implementação
+# Operational protocol of the implementation
 
-Estado: código de prova de conceito; resultados de modelos reais ainda não verificados.
+Status: proof-of-concept code; results from real models not yet verified.
 
-## Escolhas implementadas
+## Implemented choices
 
-A tarefa é resolvida de uma de duas formas, fixada na chave `solver` do manifesto.
+The task is solved in one of two ways, fixed by the `solver` key in the manifest.
 
-Com `solver = oneshot`, o modelo vê `repo`, `problem_statement` e o conteúdo, no commit
-base, dos arquivos que a correção de referência altera (configuração "oracle"), e
-responde em uma única chamada. Com `solver = agent` (o padrão), o modelo vê só o
-`problem_statement` e trabalha dentro do container da tarefa (ver "Solver `agent`").
-Em nenhum dos dois recebe a tarefa completa, hints, patch de referência, patch de testes
-nem nomes de testes.
-O recuperador recebe a mesma visão do modelo (no `agent`, `repo` e `problem_statement`). O extrator recebe feedback somente de `warmup`
-e `adapt`. A família é metadado experimental e não é fornecida ao modelo.
+With `solver = oneshot`, the model sees `repo`, `problem_statement`, and the contents, at the
+base commit, of the files that the reference fix changes (the "oracle" setting), and
+answers in a single call. With `solver = agent` (the default), the model sees only the
+`problem_statement` and works inside the task's container (see "The `agent` solver").
+In neither case does it receive the full task, hints, the reference patch, the test patch,
+or test names.
+The retriever receives the same view as the model (in `agent`, `repo` and `problem_statement`). The extractor receives feedback only from `warmup`
+and `adapt`. The family is experimental metadata and is not given to the model.
 
-O harness do SWE-bench roda sem alterações, a partir do commit fixado, e é o único que
-decide se o patch resolve a tarefa; este código não avalia patches. Ele não recebe a
-memória experimental. O alvo de cada tarefa é identificado pelo hash do ID e das listas
-`FAIL_TO_PASS`/`PASS_TO_PASS`, e a tarefa avaliada é a congelada no manifesto. Os testes
-são aplicados pelo harness dentro do container, depois do patch. No `oneshot`, nenhum
-agente navega no repositório ou no container: o modelo produz as edições em uma única chamada.
+The SWE-bench harness runs unmodified, from the pinned commit, and is the only thing that
+decides whether the patch resolves the task; this code does not evaluate patches. The harness does not receive the
+experimental memory. Each task's target is identified by the hash of the ID and of the
+`FAIL_TO_PASS`/`PASS_TO_PASS` lists, and the evaluated task is the one frozen in the manifest. The tests
+are applied by the harness inside the container, after the patch. In `oneshot`, no
+agent navigates the repository or the container: the model produces the edits in a single call.
 
-Os pacotes têm episódio, regra, escopo, exceções e GQM. No código atual, episódio e
-regra estão no mesmo registro, com proveniência; a separação é lógica. A recuperação
-lexical não é um classificador treinado de aplicabilidade. O LLM recebe escopo/exceções
-e precisa julgar se são pertinentes. Políticas de reconciliação automática ou invalidação
-de conflitos não são implementadas; a pessoa pode corrigir/rejeitar os novos pacotes.
+Packages have an episode, a rule, scope, exceptions, and GQM. In the current code, episode and
+rule are in the same record, with provenance; the separation is logical. Lexical
+retrieval is not a trained applicability classifier. The LLM receives scope/exceptions
+and must judge whether they are relevant. Automatic reconciliation or conflict
+invalidation policies are not implemented; the person can correct/reject new packages.
 
-Os blocos são explícitos no CSV. As condições incrementais consolidam após cada bloco,
-e não após cada exemplo. Isso evita divergência no fluxo de curadoria ao retomar. A
-semente é aprovada uma vez e usada como memória inicial para `static`, `automatic`
-e `curated`. `none` não usa essa semente. Cada condição tem estado e snapshots próprios.
+Blocks are explicit in the CSV. The incremental conditions consolidate after each block,
+not after each example. This avoids divergence in the curation flow when resuming. The
+seed is approved once and used as the initial memory for `static`, `automatic`,
+and `curated`. `none` does not use this seed. Each condition has its own state and snapshots.
 
-O programa mede tamanho de memória em caracteres e registra tokens reportados pelo
-provedor nas chamadas de revisão/extração. Não usa “caracteres” como sinônimo de “tokens”.
-Pesos e versão exata do serviço/modelo não podem ser certificados pelo cliente; fixar
-versões quando disponíveis e conferir o modelo retornado nos metadados do piloto.
+The program measures memory size in characters and records the tokens reported by the
+provider in review/extraction calls. It does not use "characters" as a synonym for "tokens".
+The client cannot certify the weights or the exact version of the service/model; pin
+versions when available and check the returned model in the pilot's metadata.
 
-As chamadas do modelo e do extrator usam temperatura e semente fixas
-(`review_temperature = 0` e `review_seed = 0` por padrão), enviadas em cada chamada e
-registradas em cada `*.usage.json` junto com o `finish_reason`. Isso é reprodutibilidade
-das configurações de amostragem, não um modelo certificado como determinístico. Para
-modelos locais, o manifesto registra a versão do Ollama e o digest do modelo
-(`runtime.ollama`), e a execução é recusada se o digest mudar depois do `prepare`.
+Model and extractor calls use a fixed temperature and seed
+(`review_temperature = 0` and `review_seed = 0` by default), sent with every call and
+recorded in each `*.usage.json` along with the `finish_reason`. This is reproducibility
+of the sampling settings, not a model certified as deterministic. For
+local models, the manifest records the Ollama version and the model digest
+(`runtime.ollama`), and execution is refused if the digest changes after `prepare`.
 
-Com modelos locais, o modelo é descarregado antes de cada chamada
-(`review_unload_model = true` por padrão), de modo que cada prompt é calculado a partir
-de um modelo recém-carregado. O motivo é o comportamento medido a seguir.
+With local models, the model is unloaded before each call
+(`review_unload_model = true` by default), so that each prompt is computed from
+a freshly loaded model. The reason is the behavior measured below.
 
-Verificado em 2026-11-13 (Ollama 0.40.16, runner llamacpp, CPU, `qwen2.5-coder:7b`
-Q4_K_M; runs `pinned-check-a` e `pinned-check-b`, preparados com a mesma configuração a
-partir de `manifests/swebench_smoke.csv`, antes de existir o descarregamento): com
-temperatura 0 e semente 0, a resposta ao mesmo prompt depende do que o servidor
-processou antes.
+Verified on 2026-11-13 (Ollama 0.40.16, llamacpp runner, CPU, `qwen2.5-coder:7b`
+Q4_K_M; runs `pinned-check-a` and `pinned-check-b`, prepared with the same configuration
+from `manifests/swebench_smoke.csv`, before unloading existed): with
+temperature 0 and seed 0, the response to the same prompt depends on what the server
+processed before.
 
-| Prompt | Estado do servidor | Resposta |
+| Prompt | Server state | Response |
 |---|---|---|
-| Resolução, 969 tokens | primeira chamada após carregar o modelo | uma resposta, 5 de 5 chamadas |
-| Resolução, 969 tokens | prompt já enviado desde a carga do modelo | outra resposta, 7 de 7 chamadas |
-| Extrator, 765 tokens | primeira chamada após carregar o modelo | uma resposta, 2 de 2 |
-| Extrator, 765 tokens | segunda chamada após a carga, depois do prompt de resolução | outra resposta, 2 de 2 |
-| Extrator, 765 tokens | prompt já enviado desde a carga do modelo | uma terceira resposta, 1 de 1 |
+| Resolution, 969 tokens | first call after loading the model | one response, 5 of 5 calls |
+| Resolution, 969 tokens | prompt already sent since the model was loaded | another response, 7 of 7 calls |
+| Extractor, 765 tokens | first call after loading the model | one response, 2 of 2 |
+| Extractor, 765 tokens | second call after loading, following the resolution prompt | another response, 2 of 2 |
+| Extractor, 765 tokens | prompt already sent since the model was loaded | a third response, 1 of 1 |
 
-Cada estado se repetiu, mas os estados diferem entre si, o que é compatível com o reuso
-do cache de prompt do Ollama. As duas respostas de resolução coincidem nos primeiros 102
-caracteres e divergem em um único token. Sem o descarregamento, dois runs só coincidem
-se o servidor partir do mesmo estado e receber a mesma sequência de chamadas, e duas
-condições que enviam o mesmo prompt para um caso podem receber respostas diferentes.
+Each state repeated itself, but the states differ from one another, which is consistent with
+Ollama's prompt cache reuse. The two resolution responses match in the first 102
+characters and diverge at a single token. Without unloading, two runs only match
+if the server starts from the same state and receives the same sequence of calls, and two
+conditions that send the same prompt for a case may receive different responses.
 
-O Ollama não tem opção para desligar esse reuso. Ele executa o `llama-server` do
-llama.cpp com um slot; as variáveis `LLAMA_ARG_CACHE_RAM=0` e `LLAMA_ARG_CACHE_PROMPT=0`
-no ambiente do servidor desligam o cache em RAM de prompts anteriores, mas o slot ainda
-reaproveita o prefixo comum com a chamada anterior (968 e 3 tokens no log), e um reuso
-de 3 tokens já mudou a resposta de resolução.
+Ollama has no option to turn off this reuse. It runs llama.cpp's `llama-server`
+with one slot; the variables `LLAMA_ARG_CACHE_RAM=0` and `LLAMA_ARG_CACHE_PROMPT=0`
+in the server's environment turn off the RAM cache of previous prompts, but the slot still
+reuses the prefix shared with the previous call (968 and 3 tokens in the log), and a reuse
+of 3 tokens already changed the resolution response.
 
-Com `review_unload_model = true`, no mesmo ambiente:
+With `review_unload_model = true`, in the same environment:
 
-- A sequência resolução, resolução, extrator, resolução, extrator, resolução deu sempre
-  a mesma resposta por prompt (resolução 4 de 4, extrator 2 de 2).
-- Os runs `pinned-check-c` e `pinned-check-d`, preparados com a mesma configuração,
-  têm `review.raw.txt` e `package.raw.txt` com o mesmo SHA-256.
+- The sequence resolution, resolution, extractor, resolution, extractor, resolution always gave
+  the same response per prompt (resolution 4 of 4, extractor 2 of 2).
+- Runs `pinned-check-c` and `pinned-check-d`, prepared with the same configuration,
+  have `review.raw.txt` and `package.raw.txt` with the same SHA-256.
 
-O custo é uma carga do modelo por chamada, e nenhuma chamada aproveita o prefixo da
-anterior. O teste usou prompts de até 969 tokens e o modelo de 7B. Não cobre prompts
-longos, o modelo de 14B, GPU, outro número de threads, outras versões do Ollama nem
-provedores hospedados, onde nada é descarregado.
+The cost is one model load per call, and no call benefits from the previous one's
+prefix. The test used prompts of up to 969 tokens and the 7B model. It does not cover long
+prompts, the 14B model, GPU, a different number of threads, other Ollama versions, or
+hosted providers, where nothing is unloaded.
 
-### Vários casos ao mesmo tempo (`run --workers`)
+### Several cases at the same time (`run --workers`)
 
-`run --workers N` mantém até N casos de uma etapa em andamento. Não é chave de
-configuração e não entra no manifesto; cada execução registra o valor em `audit.jsonl`
-(`run_started`). Os casos de uma etapa recebem a mesma memória e nenhum lê o resultado
-de outro, então o que é enviado em cada chamada não muda. Os casos avançam em grupos de
-N, na ordem do manifesto, e o grupo dá um passo de cada vez (tentativas, avaliações,
-extrações).
+`run --workers N` keeps up to N cases of a step in progress. It is not a configuration
+key and does not go into the manifest; each execution records the value in `audit.jsonl`
+(`run_started`). The cases of a step receive the same memory and none reads another's
+result, so what is sent in each call does not change. Cases advance in groups of
+N, in manifest order, and the group takes one step at a time (attempts, evaluations,
+extractions).
 
-Com modelo local, as chamadas simultâneas vão para um único servidor Ollama iniciado com
-`OLLAMA_NUM_PARALLEL` igual ou maior que N. A regra "cada chamada parte de um modelo
-recém-carregado" passa a ser: o modelo é descarregado uma vez por grupo e por passo, e as
-chamadas do grupo começam juntas, cada uma em uma vaga vazia. No `agent`, o
-descarregamento é um por grupo de tentativas, antes do primeiro passo de todas.
+With a local model, the simultaneous calls go to a single Ollama server started with
+`OLLAMA_NUM_PARALLEL` equal to or greater than N. The rule "each call starts from a freshly
+loaded model" becomes: the model is unloaded once per group and per step, and the
+group's calls start together, each in an empty slot. In `agent`,
+unloading happens once per group of attempts, before the first step of all of them.
 
-**Com mais de um worker e modelo local, a resposta a um prompt deixa de ser
-reprodutível.** Na medição abaixo, um prompt que deu sempre a mesma resposta sozinho deu
-três respostas diferentes quando outra chamada era calculada ao mesmo tempo no mesmo
-servidor. Vagas vazias no início não bastam: a resposta depende do que o servidor calcula
-junto. Consequências: uma condição executada com `--workers` maior que 1 não é comparável
-caso a caso com outra execução do mesmo prompt, e a discordância entre checkpoints de
-`none` passa a incluir essa variação. Cada `*.usage.json` de modelo local registra
-`parallel_cases` (casos em andamento junto com a chamada; 1 = sozinha).
+**With more than one worker and a local model, the response to a prompt is no longer
+reproducible.** In the measurement below, a prompt that always gave the same response on its own gave
+three different responses when another call was being computed at the same time on the same
+server. Empty slots at the start are not enough: the response depends on what the server computes
+alongside it. Consequences: a condition run with `--workers` greater than 1 is not comparable
+case by case with another execution of the same prompt, and the disagreement between checkpoints of
+`none` comes to include this variation. Each local-model `*.usage.json` records
+`parallel_cases` (cases in progress alongside the call; 1 = alone).
 
-Verificado em 2026-11-16 (Linux, Ollama 0.40.16, runner llamacpp, CPU,
-`qwen2.5-coder:7b` Q4_K_M, servidor próprio em outra porta, janela de 4.096 tokens,
-temperatura 0 e semente 0):
+Verified on 2026-11-16 (Linux, Ollama 0.40.16, llamacpp runner, CPU,
+`qwen2.5-coder:7b` Q4_K_M, a dedicated server on another port, 4,096-token window,
+temperature 0 and seed 0):
 
-- Com `OLLAMA_NUM_PARALLEL=2` o Ollama inicia o `llama-server` com `-c 8192 -np 2`: duas
-  vagas de 4.096 tokens. A memória do contexto é a janela vezes o número de vagas.
-  `/api/ps` informa a janela e não o número de vagas.
-- Um descarregamento pedido durante uma chamada não a interrompe: o modelo só é
-  descarregado quando ela termina. Por isso não há descarregamento antes de cada chamada
-  com mais de um worker.
-- Uma chamada enviada depois de outra ter terminado, sem descarregamento, recebeu a vaga
-  já usada (escolhida pelo prefixo comum, 15 de 37 tokens), embora a outra vaga estivesse
-  vazia. Duas chamadas enviadas juntas a um modelo recém-carregado receberam cada uma
-  uma vaga vazia (log do servidor, 3 de 3 pares).
-- Respostas que coincidiram: dois prompts de 36 e 37 tokens (48 tokens de saída) deram,
-  enviados juntos, a mesma resposta que sozinhos, em 3 de 3 pares. Pelo código do
-  experimento (`call_model` com o prompt de resolução, 223 e 207 tokens de prompt, 70 e
-  62 de saída), duas chamadas em um grupo deram o mesmo SHA-256 que uma de cada vez, em
-  2 de 2 grupos.
-- Respostas que não coincidiram: dois prompts no formato do `agent` (texto livre, 97 e 86
-  tokens, até 60 de saída), chamados A e B. Sozinho, A deu a mesma resposta em 4 de 4
-  chamadas e B em 2 de 2. Enviados juntos a um modelo recém-carregado, em 4 grupos, B deu
-  sempre a resposta dele sozinho e A deu três respostas diferentes (a dele sozinho em 1
-  dos 4). A enviado duas vezes no mesmo grupo, em 2 grupos, deu respostas diferentes entre
-  as duas cópias nos dois grupos (4 chamadas, 4 respostas diferentes, uma delas a de A
-  sozinho). Em conversas de três passos, a conversa de A divergiu da execução sozinha em
-  3 de 3 grupos, já no primeiro passo, e a de B em 1 de 3, no terceiro passo.
-- Dois servidores separados, cada um com uma vaga (o desenho de
-  [PLAN_parallel_workers.md](PLAN_parallel_workers.md)): A em um servidor enquanto B ou
-  outra cópia de A rodava no outro deu a resposta de A sozinho em 6 de 6 grupos. Cada
-  chamada levou de 32 a 39 s, contra 17,5 s sozinha: nesta máquina dois servidores
-  preservaram a resposta e não reduziram o tempo.
-- Tempo com duas vagas: as duas chamadas de 223 e 207 tokens levaram 44 s uma de cada vez
-  (duas cargas do modelo) e 30 a 32 s juntas (uma carga). Cada chamada, sozinha, levou 19
-  a 21 s; junta, 29 a 32 s. As conversas de três passos levaram 72 s uma de cada vez e 50
-  a 57 s juntas. Pelo log do servidor, a leitura do prompt não ficou mais rápida no
-  total (33 a 35 tokens por segundo sozinha, 15 a 17 em cada uma das duas vagas); a
-  geração ficou (7,3 tokens por segundo sozinha, 5,6 a 5,7 em cada vaga). O ganho vem da
-  geração e de uma carga do modelo por grupo no lugar de uma por chamada, e deve ser
-  menor em prompts longos, que não foram medidos.
-- Verificação do servidor: `run` envia N chamadas curtas juntas a um modelo
-  recém-carregado e compara os períodos em que o servidor calculou cada uma (fim da
-  chamada menos `prompt_eval_duration + eval_duration`). Com vagas suficientes os
-  períodos coincidiram; com menos vagas, pelo menos um começou quando outro terminou. O
-  servidor com 1 vaga foi recusado para 2 e 3 workers, e o com 2 vagas foi aceito para 2
-  e recusado para 3.
+- With `OLLAMA_NUM_PARALLEL=2`, Ollama starts `llama-server` with `-c 8192 -np 2`: two
+  slots of 4,096 tokens. Context memory is the window times the number of slots.
+  `/api/ps` reports the window and not the number of slots.
+- An unload requested during a call does not interrupt it: the model is only
+  unloaded when the call ends. That is why there is no unloading before each call
+  with more than one worker.
+- A call sent after another had finished, without unloading, received the
+  already used slot (chosen by the shared prefix, 15 of 37 tokens), even though the other slot was
+  empty. Two calls sent together to a freshly loaded model each received
+  an empty slot (server log, 3 of 3 pairs).
+- Responses that matched: two prompts of 36 and 37 tokens (48 output tokens) gave,
+  when sent together, the same response as alone, in 3 of 3 pairs. Through the
+  experiment's code (`call_model` with the resolution prompt, 223 and 207 prompt tokens, 70 and
+  62 output tokens), two calls in a group gave the same SHA-256 as one at a time, in
+  2 of 2 groups.
+- Responses that did not match: two prompts in the `agent` format (free text, 97 and 86
+  tokens, up to 60 output tokens), called A and B. Alone, A gave the same response in 4 of 4
+  calls and B in 2 of 2. Sent together to a freshly loaded model, in 4 groups, B
+  always gave its solo response and A gave three different responses (its solo one in 1
+  of the 4). A sent twice in the same group, in 2 groups, gave different responses between
+  the two copies in both groups (4 calls, 4 different responses, one of them A's
+  solo response). In three-step conversations, A's conversation diverged from the solo execution in
+  3 of 3 groups, already at the first step, and B's in 1 of 3, at the third step.
+- Two separate servers, each with one slot (an alternative design considered for
+  parallel workers): A on one server while B or
+  another copy of A ran on the other gave A's solo response in 6 of 6 groups. Each
+  call took 32 to 39 s, versus 17.5 s alone: on this machine two servers
+  preserved the response and did not reduce the time.
+- Time with two slots: the two calls of 223 and 207 tokens took 44 s one at a time
+  (two model loads) and 30 to 32 s together (one load). Each call, alone, took 19
+  to 21 s; together, 29 to 32 s. The three-step conversations took 72 s one at a time and 50
+  to 57 s together. According to the server log, prompt processing did not get faster
+  overall (33 to 35 tokens per second alone, 15 to 17 in each of the two slots);
+  generation did (7.3 tokens per second alone, 5.6 to 5.7 in each slot). The gain comes from
+  generation and from one model load per group instead of one per call, and should be
+  smaller for long prompts, which were not measured.
+- Server check: `run` sends N short calls together to a freshly
+  loaded model and compares the periods during which the server computed each one (call end
+  minus `prompt_eval_duration + eval_duration`). With enough slots the
+  periods overlapped; with fewer slots, at least one started when another ended. The
+  server with 1 slot was refused for 2 and 3 workers, and the one with 2 slots was accepted for 2
+  and refused for 3.
 
-Isso cobre prompts de até 306 tokens, saídas de até 120 tokens, duas vagas e uma janela
-de 4.096 tokens. Não cobre prompts longos, a janela de 32.768 tokens com duas vagas
-(memória), mais de duas vagas, o modelo de 14B, GPU nem outras versões do Ollama. A
-causa da variação não foi investigada; o log do servidor mostra as duas vagas calculadas
-no mesmo processo. Não foi executada nenhuma tentativa real do `agent` (com container)
-com mais de um worker. Os tempos por chamada medidos com mais de um worker não são
-comparáveis com os medidos com um.
+This covers prompts of up to 306 tokens, outputs of up to 120 tokens, two slots, and a window
+of 4,096 tokens. It does not cover long prompts, the 32,768-token window with two slots
+(memory), more than two slots, the 14B model, GPU, or other Ollama versions. The
+cause of the variation was not investigated; the server log shows both slots computed
+in the same process. No real `agent` attempt (with a container) was run
+with more than one worker. Per-call times measured with more than one worker are not
+comparable with those measured with one.
 
-### Solver `agent`
+### The `agent` solver
 
-O loop é o `DefaultAgent` do mini-SWE-agent 2.4.6 (a versão fica em
-`runtime.mini_swe_agent` no manifesto e `run` recusa outra). Os quatro textos de prompt
-(sistema, tarefa, observação e erro de formato) são os da configuração
-`swebench_backticks.yaml` desse pacote, sem alteração, com duas exceções declaradas: um
-bloco para as experiências recuperadas, inserido entre a issue e as instruções, e o corte
-da saída dos comandos em `agent_observation_max_chars` (4.000 no lugar de 10.000). Sem
-experiências, o primeiro prompt é o texto original. O hash desses textos está no
-manifesto e é conferido a cada execução.
+The loop is mini-SWE-agent 2.4.6's `DefaultAgent` (the version is recorded in
+`runtime.mini_swe_agent` in the manifest and `run` refuses any other). The four prompt texts
+(system, task, observation, and format error) are those of that package's
+`swebench_backticks.yaml` configuration, unchanged, with two declared exceptions: a
+block for the retrieved experiences, inserted between the issue and the instructions, and truncation
+of command output at `agent_observation_max_chars` (4,000 instead of 10,000). Without
+experiences, the first prompt is the original text. The hash of these texts is in the
+manifest and is checked on every execution.
 
-- **O que o modelo vê.** O texto da issue e, nas condições com memória, as experiências
-  recuperadas uma vez, antes do primeiro passo. O nome do repositório não é informado no
-  prompt (o prompt original não o inclui); o repositório está em `/testbed`.
-- **Como age.** Cada resposta tem exatamente um bloco ```` ```mswea_bash_command ````.
-  O comando roda em um shell de login novo, com a entrada padrão fechada e
-  `agent_command_timeout_seconds` aplicado por `timeout` dentro do container.
-- **Container.** Um por tentativa, da imagem em que o harness avalia a tarefa, com
-  `--network none` e sem pasta do host. O modelo não pode baixar a correção publicada.
-  Os testes que avaliam a correção não estão no container: o modelo pode executar código,
-  mas não pode conferir sua correção contra eles.
-- **O que é avaliado.** `git diff` contra o commit em que a tentativa começou, qualquer
-  que tenha sido o fim do loop: envio, limite de passos, janela de contexto esgotada ou
-  três respostas seguidas fora do formato. O texto que o modelo imprime ao enviar não é
-  avaliado. A regra é a mesma nas quatro condições.
-- **Janela de contexto.** Mensagens antigas nunca são encurtadas. Antes de cada chamada
-  depois da primeira, a tentativa termina (`ContextExhausted`) se
-  `prompt_tokens + completion_tokens` da última chamada, mais os caracteres novos
-  divididos por 3, mais `max_output_tokens`, passar de `review_num_ctx`. As experiências
-  ocupam parte da janela; se as condições com memória esgotarem a janela mais vezes que
-  `none`, isso é um resultado a reportar.
-- **Repetição.** Com temperatura 0, um modelo que repete o mesmo comando tende a repeti-lo
-  até o limite de passos (medido com `qwen2.5-coder:7b` no aquecimento de `swebench-01`:
-  10 das 12 tentativas giraram em um mesmo comando ou ciclo de 2 a 4 comandos até o passo
-  30). A tentativa termina (`RepeatedCommands`) quando os últimos comandos formam um bloco
-  de 1 a 5 comandos, comparados sem os espaços das pontas, repetido `agent_repeat_limit`
-  vezes seguidas (padrão 3; 0 desliga). A resposta que completaria a repetição fica na
-  trajetória, marcada `not_executed`, e seu comando não é executado. O patch avaliado é o
-  `git diff` naquele momento, como nas outras saídas. A regra compara só os comandos, não
-  as saídas: um comando repetido depois de outro que mudou o repositório também conta.
-  Runs preparados antes desta regra não a usam (o código diferente impede retomá-los).
+- **What the model sees.** The issue text and, in the memory conditions, the experiences
+  retrieved once, before the first step. The repository name is not given in the
+  prompt (the original prompt does not include it); the repository is in `/testbed`.
+- **How it acts.** Each response has exactly one ```` ```mswea_bash_command ```` block.
+  The command runs in a new login shell, with standard input closed and
+  `agent_command_timeout_seconds` applied by `timeout` inside the container.
+- **Container.** One per attempt, from the image the harness evaluates the task in, with
+  `--network none` and no host folder. The model cannot download the published fix.
+  The tests that evaluate the fix are not in the container: the model can run code,
+  but cannot check its fix against them.
+- **What is evaluated.** `git diff` against the commit at which the attempt started, however
+  the loop ended: submission, step limit, exhausted context window, or
+  three consecutive responses out of format. The text the model prints when submitting is not
+  evaluated. The rule is the same in all four conditions.
+- **Context window.** Old messages are never shortened. Before each call
+  after the first, the attempt ends (`ContextExhausted`) if the last call's
+  `prompt_tokens + completion_tokens`, plus the new characters
+  divided by 3, plus `max_output_tokens`, exceeds `review_num_ctx`. The experiences
+  take up part of the window; if the memory conditions exhaust the window more often than
+  `none`, that is a result to report.
+- **Repetition.** At temperature 0, a model that repeats the same command tends to repeat it
+  up to the step limit (measured with `qwen2.5-coder:7b` in the warm-up of `swebench-01`:
+  10 of the 12 attempts looped on the same command or a cycle of 2 to 4 commands until step
+  30). The attempt ends (`RepeatedCommands`) when the last commands form a block
+  of 1 to 5 commands, compared with leading and trailing whitespace stripped, repeated `agent_repeat_limit`
+  times in a row (default 3; 0 turns it off). The response that would complete the repetition stays in the
+  trajectory, marked `not_executed`, and its command is not executed. The evaluated patch is the
+  `git diff` at that moment, as with the other exits. The rule compares only the commands, not
+  their outputs: a command repeated after another one that changed the repository also counts.
+  Runs prepared before this rule do not use it (the different code prevents resuming them).
 
-- **Descarregamento.** O modelo local é descarregado uma vez por tentativa, antes do
-  primeiro passo, e não antes de cada chamada. Os passos seguintes reaproveitam no servidor
-  o prefixo da conversa; cada chamada envia um `keep_alive` maior que o limite de um
-  comando, para o Ollama não descarregar o modelo entre dois passos. Sem esse reuso cada
-  passo releria a conversa inteira. Dentro de uma tentativa, o estado do servidor antes
-  de cada passo é fixado pelos passos anteriores da própria tentativa; a chamada do
-  extrator, depois dela, continua descarregando o modelo.
-- **Imagem.** Cada tentativa registra quantos commits da imagem têm data posterior ao
-  commit base da tarefa e quantos remotos Git ela tem (`agent.image` em `review.json`).
-  Na imagem de `sympy__sympy-20590` há 58 commits fora do histórico de `HEAD` (tags de
-  versões antigas), nenhum posterior ao commit base, e nenhum remoto.
+- **Unloading.** The local model is unloaded once per attempt, before the
+  first step, and not before each call. The following steps reuse the conversation prefix
+  on the server; each call sends a `keep_alive` longer than a command's
+  time limit, so Ollama does not unload the model between two steps. Without this reuse each
+  step would reread the whole conversation. Within an attempt, the server state before
+  each step is fixed by the attempt's own previous steps; the extractor call,
+  after it, still unloads the model.
+- **Image.** Each attempt records how many of the image's commits are dated after the task's
+  base commit and how many Git remotes it has (`agent.image` in `review.json`).
+  In the `sympy__sympy-20590` image there are 58 commits outside `HEAD`'s history (tags of
+  old versions), none after the base commit, and no remotes.
 
-Verificado em 2026-11-16 (Linux, Ollama 0.40.16, CPU, `qwen2.5-coder:7b` Q4_K_M, runs
-`agent-smoke-a` e `agent-smoke-b`, preparados com a mesma configuração a partir de
-`manifests/swebench_smoke.csv`, só o aquecimento, caso `sympy__sympy-20590`):
+Verified on 2026-11-16 (Linux, Ollama 0.40.16, CPU, `qwen2.5-coder:7b` Q4_K_M, runs
+`agent-smoke-a` and `agent-smoke-b`, prepared with the same configuration from
+`manifests/swebench_smoke.csv`, warm-up only, case `sympy__sympy-20590`):
 
-- As duas trajetórias são idênticas: 14 mensagens, 6 respostas do modelo, os mesmos
-  tokens de prompt em cada passo (1.530, 2.622, 2.809, 2.909, 3.018, 3.101), e
-  `package.raw.txt` com o mesmo SHA-256. O Ollama reporta o prompt inteiro em cada passo,
-  não só o trecho novo, então a regra da janela de contexto usa a contagem certa.
-- As 6 respostas tinham exatamente um bloco de comando. O modelo enviou sem editar nenhum
-  arquivo: diff vazio, `no_patch_proposed`, harness não chamado.
-- O reuso do prefixo aparece nos tempos: os passos levaram 59, 46, 16, 12, 13 e 9 s. Nesta
-  máquina o modelo lê cerca de 22 tokens de prompt por segundo; reler os 2.809 tokens do
-  passo 3 levaria cerca de 2 minutos, e ele levou 16 s. O log do Ollama não foi
-  inspecionado (o servidor rodava em um terminal do usuário).
-- Sem modelo: o patch de referência dessa tarefa, aplicado no container e lido de volta
-  com o `git diff` da tentativa, foi avaliado pelo harness como `resolved` (1 de 1
-  `FAIL_TO_PASS`, 21 de 21 `PASS_TO_PASS`). O diff do container é um patch que o harness aceita.
+- The two trajectories are identical: 14 messages, 6 model responses, the same
+  prompt tokens at each step (1,530, 2,622, 2,809, 2,909, 3,018, 3,101), and
+  `package.raw.txt` with the same SHA-256. Ollama reports the whole prompt at each step,
+  not just the new part, so the context window rule uses the right count.
+- All 6 responses had exactly one command block. The model submitted without editing any
+  file: empty diff, `no_patch_proposed`, harness not called.
+- The prefix reuse shows in the timings: the steps took 59, 46, 16, 12, 13, and 9 s. On this
+  machine the model reads about 22 prompt tokens per second; rereading the 2,809 tokens of
+  step 3 would take about 2 minutes, and it took 16 s. The Ollama log was not
+  inspected (the server was running in a user terminal).
+- Without a model: this task's reference patch, applied in the container and read back
+  with the attempt's `git diff`, was evaluated by the harness as `resolved` (1 of 1
+  `FAIL_TO_PASS`, 21 of 21 `PASS_TO_PASS`). The container's diff is a patch the harness accepts.
 
-Isso cobre um caso, 6 passos e saídas curtas. Não cobre tentativas longas, comandos que
-imprimem durações ou endereços de memória, o modelo de 14B, GPU nem provedores hospedados.
+This covers one case, 6 steps, and short outputs. It does not cover long attempts, commands that
+print durations or memory addresses, the 14B model, GPU, or hosted providers.
 
-## População: SWE-bench Lite
+## Population: SWE-bench Lite
 
-O estudo usa `SWE-bench/SWE-bench_Lite`, split `test`: 300 tarefas de 12 repositórios
-Python. Desde 2026-11-12, 18 delas são excluídas porque o prompt não cabe na janela de
-32.768 tokens do modelo local (`tools/context_fit.py`,
-`manifests/swebench_catalog.excluded.json`); restam 282. As tarefas vêm do repositório
-`swe-bench-tasks` no commit `3d07b464b7b311a0cbfb5ed5b2d8a3b96f84a33d` e são avaliadas
-pelo harness do fork SWE-bench no commit `02e7a74ffd0b707aab73d203fe87bdc7c76afc8e`
-(`expected_swebench_tasks_commit` e `expected_swebench_commit`). A exportação congelada
-fica em `cache/swebench/` e cada tarefa selecionada tem seu hash no manifesto.
+The study uses `SWE-bench/SWE-bench_Lite`, split `test`: 300 tasks from 12 Python
+repositories. Since 2026-11-12, 18 of them are excluded because the prompt does not fit in the
+local model's 32,768-token window (`tools/context_fit.py`,
+`manifests/swebench_catalog.excluded.json`); 282 remain. The tasks come from the
+`swe-bench-tasks` repository at commit `3d07b464b7b311a0cbfb5ed5b2d8a3b96f84a33d` and are evaluated
+by the SWE-bench fork's harness at commit `02e7a74ffd0b707aab73d203fe87bdc7c76afc8e`
+(`expected_swebench_tasks_commit` and `expected_swebench_commit`). The frozen export
+is in `cache/swebench/` and each selected task has its hash in the manifest.
 
-Cada tarefa tem um alvo: positivo somente quando o harness reporta `resolved`, isto é,
-quando todos os testes `FAIL_TO_PASS` e `PASS_TO_PASS` passam com o patch do modelo.
+Each task has one target: positive only when the harness reports `resolved`, that is,
+when all `FAIL_TO_PASS` and `PASS_TO_PASS` tests pass with the model's patch.
 
-Consequências:
+Consequences:
 
-- No `oneshot`, os arquivos "oracle" informam ao modelo onde está o defeito; a tarefa fica
-  mais fácil que a original e as taxas não são comparáveis ao leaderboard do SWE-bench.
-  No `agent` o modelo precisa encontrar o arquivo, como na tarefa original; as taxas
-  continuam não sendo reproduções do leaderboard (outro modelo, limite de passos e dataset).
-- A exclusão das 18 tarefas vem do prompt do `oneshot`. O `agent` não recebe arquivos e
-  elas caberiam, mas o catálogo é mantido nos mesmos 282 casos para que os dois solvers
-  possam ser comparados caso a caso.
-- Com 12 repositórios, `source_split_policy = project` restringe muito os splits;
-  declarar a política escolhida e seu efeito na alegação de transferência.
-- O patch de referência resolver cada tarefa no ambiente local ainda precisa ser
-  reproduzido no piloto.
-- Com temperatura e semente fixas, cada caso é uma única amostra: o run não mede a
-  variância de amostragem, e uma tarefa pode falhar mesmo com experiência pertinente.
-  A repetição da resposta para o mesmo prompt depende de descarregar o modelo antes de
-  cada chamada e foi verificada só no ambiente descrito em "Escolhas implementadas". Uma resposta malformada do modelo conta como tarefa não
-  resolvida (`invalid_model_output`) e é reportada em separado.
+- In `oneshot`, the "oracle" files tell the model where the defect is; the task becomes
+  easier than the original and the rates are not comparable to the SWE-bench leaderboard.
+  In `agent` the model has to find the file, as in the original task; the rates
+  are still not reproductions of the leaderboard (different model, step limit, and dataset).
+- The exclusion of the 18 tasks comes from the `oneshot` prompt. `agent` receives no files and
+  they would fit, but the catalog is kept at the same 282 cases so that the two solvers
+  can be compared case by case.
+- With 12 repositories, `source_split_policy = project` greatly restricts the splits;
+  declare the chosen policy and its effect on the transfer claim.
+- That the reference patch resolves each task in the local environment still needs to be
+  reproduced in the pilot.
+- With a fixed temperature and seed, each case is a single sample: the run does not measure
+  sampling variance, and a task may fail even with a relevant experience.
+  Repeatability of the response for the same prompt depends on unloading the model before
+  each call and was verified only in the environment described in "Implemented choices". A malformed model response counts as an unresolved
+  task (`invalid_model_output`) and is reported separately.
 
-O c-CRAB, usado no desenho anterior (revisão de diff avaliada por um agente corretor),
-saiu do escopo e seu código foi removido; suas famílias A/B/C não se aplicam ao SWE-bench.
-Famílias de tarefas devem ser definidas e registradas antes de olhar os resultados.
+c-CRAB, used in the previous design (diff review evaluated by a grading agent),
+was taken out of scope and its code was removed; its A/B/C families do not apply to SWE-bench.
+Task families must be defined and recorded before looking at the results.
 
-## Hipóteses e limites
+## Hypotheses and limits
 
-As comparações investigam aquisição, transferência e retenção do sistema de memória,
-com o mesmo modelo e o mesmo acesso ao código (contexto "oracle" ou container, conforme o `solver`). Não se pressupõe vantagem da EF. Regressões podem ser
-interferência, recuperação inadequada, regra fora de escopo ou edição não posicionável, e não
-automaticamente esquecimento dos parâmetros.
+The comparisons investigate acquisition, transfer, and retention of the memory system,
+with the same model and the same access to the code ("oracle" context or container, depending on the `solver`). No advantage of the EF is assumed. Regressions may be
+interference, inadequate retrieval, an out-of-scope rule, or an edit that cannot be located, and not
+automatically forgetting in the parameters.
 
-No `agent`, a saída dos comandos entra no prompt seguinte e não é idêntica entre
-execuções: durações de testes, endereços de objetos, caminhos temporários e datas mudam.
-Um caractere diferente muda o prompt e pode mudar o resto da tentativa. Uma diferença
-entre `none` e uma condição com memória em um caso não pode, portanto, ser atribuída só
-às experiências. Um caso concreto apareceu no primeiro ensaio: `ls -la` em `/testbed`
-imprimia, na linha `..`, a hora em que o container foi criado. O container agora recebe na
-pasta raiz a data de `/testbed`, e depois disso duas execuções do mesmo caso coincidiram
-(medição acima, um caso). O tamanho dessa variação no estudo se mede pela condição `none`,
-que avalia os mesmos casos com a mesma entrada em todos os checkpoints: a discordância
-entre os checkpoints dela é essa variação.
+In `agent`, command output goes into the next prompt and is not identical across
+executions: test durations, object addresses, temporary paths, and dates change.
+One different character changes the prompt and can change the rest of the attempt. A difference
+between `none` and a memory condition on a case therefore cannot be attributed solely
+to the experiences. A concrete case appeared in the first trial: `ls -la` in `/testbed`
+printed, on the `..` line, the time at which the container was created. The container's root
+folder now gets `/testbed`'s date, and after that two executions of the same case matched
+(measurement above, one case). The size of this variation in the study is measured by the `none` condition,
+which evaluates the same cases with the same input at every checkpoint: the disagreement
+between its checkpoints is this variation.
 
-Uma família nova não deve ser escolhida depois de olhar os resultados. A matriz
-`family_matrix.json` apresenta os dados necessários para estudar desempenho antes/depois
-e após outras famílias. O resumo de ganho inicial/final não substitui essa análise.
+A new family should not be chosen after looking at the results. The
+`family_matrix.json` matrix provides the data needed to study performance before/after
+and after other families. The initial/final gain summary does not replace this analysis.
 
-O protocolo exige conjunto de aquecimento separado. A proposta anterior considerava
-aquecer opcionalmente; nesta implementação essa escolha foi fechada para evitar chamar
-uma memória vazia de baseline estática. Os tamanhos dos conjuntos permanecem uma decisão
-do pesquisador, condicionada a custo, variabilidade e pergunta.
+The protocol requires a separate warm-up set. The previous proposal considered
+warm-up optional; in this implementation that choice was closed to avoid calling
+an empty memory a static baseline. The sizes of the sets remain a decision
+for the researcher, conditioned on cost, variability, and the question.
 
-O teste final deve ser analisado somente depois de terminar a adaptação e a curadoria
-de todas as condições. O comando `report` aplica esse bloqueio lógico; o sistema de
-arquivos não impede o operador de abrir resultados antes da hora. Registrar e declarar
-eventuais desvios de protocolo, sem apagar dados.
+The final test must be analyzed only after adaptation and curation are finished
+for all conditions. The `report` command enforces this logical lock; the file
+system does not prevent the operator from opening results early. Record and declare
+any protocol deviations, without deleting data.
 
-## Avaliações ainda humanas
+## Evaluations that are still human
 
-A métrica principal é o veredito do harness. Avaliar a qualidade das edições além
-desse veredito exige anotação. Reexplicação/dívida de
-conhecimento e contradição contextual (Q3/Q4 do artigo-base) não recebem pontuações
-automáticas nesta versão. Tempo de curadoria é declarado pelo avaliador no momento
-da decisão; não é inferido do intervalo entre duas execuções do programa.
+The main metric is the harness verdict. Evaluating the quality of the edits beyond
+that verdict requires annotation. Re-explanation/knowledge
+debt and contextual contradiction (Q3/Q4 of the base paper) do not receive automatic
+scores in this version. Curation time is declared by the evaluator at the moment
+of the decision; it is not inferred from the interval between two executions of the program.
 
-Não há corretor entre o modelo e os testes, então o controle de corretor sem comentários
-não se aplica. A condição `none`, com o mesmo modelo e contexto, é a referência sem memória.
+There is no grader between the model and the tests, so the no-comments grader control
+does not apply. The `none` condition, with the same model and context, is the no-memory reference.
 
-## Referências técnicas inspecionadas
+## Technical references inspected
 
-- [Fork SWE-bench](https://github.com/DoctorTangerina/SWE-bench/tree/02e7a74ffd0b707aab73d203fe87bdc7c76afc8e).
+- [SWE-bench fork](https://github.com/DoctorTangerina/SWE-bench/tree/02e7a74ffd0b707aab73d203fe87bdc7c76afc8e).
 - [swe-bench-tasks](https://github.com/SWE-bench/swe-bench-tasks/tree/3d07b464b7b311a0cbfb5ed5b2d8a3b96f84a33d).
-- `swebench.task.repo.load_task_repo`: carregamento das tarefas do commit fixado.
-- `swebench.harness.run_evaluation`: aplicação do patch, testes e `report.json` com `resolved`.
-- [LiteLLM input parameters](https://docs.litellm.ai/docs/completion/input): contrato
-  de mensagens, limite de saída e timeout; compatibilidade final depende do modelo escolhido.
+- `swebench.task.repo.load_task_repo`: loading the tasks from the pinned commit.
+- `swebench.harness.run_evaluation`: applying the patch, tests, and `report.json` with `resolved`.
+- [LiteLLM input parameters](https://docs.litellm.ai/docs/completion/input): message
+  contract, output limit, and timeout; final compatibility depends on the chosen model.
 
-Não foi executado um experimento pago nesta preparação. O harness com Docker rodou
-apenas nos ensaios de fumaça locais (`runs/swebench-smoke*`).
+No paid experiment was run in this preparation. The harness with Docker ran
+only in the local smoke trials (`runs/swebench-smoke*`).

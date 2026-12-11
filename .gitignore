@@ -7,3 +7,5 @@ __pycache__/
 *full.json
 *local.json
 *nvidia.json
+docs/*
+!docs/PROTOCOL.md
